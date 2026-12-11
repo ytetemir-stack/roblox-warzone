@@ -1,0 +1,334 @@
+-- LootServer: раскладывает лут по точкам LootSpot на карте и даёт его подбирать (клавиша E).
+--   оружие   — максимум 2 ствола; если оба слота заняты, оружие в руках меняется на новое, старое падает на землю
+--              (такое же оружие, как у тебя уже есть, идёт в запас патронов)
+--   патроны  — запас для всех твоих стволов
+--   пластины — максимум 8 в кармане
+--   гранаты  — максимум 3
+-- Когда игрок умирает, его оружие, патроны и пластины выпадают на землю.
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local SS = game:GetService("ServerStorage")
+
+local ammoEvent = RS:WaitForChild("AmmoEvent")
+local weaponsFolder = SS:WaitForChild("Weapons")
+local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
+
+local MAX_WEAPONS = 2
+local MAX_PLATES = 8
+local MAX_GRENADES = 3
+local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
+
+-- вес = как часто выпадает
+local LOOT_TABLE = {
+	{ kind = "weapon", id = "Rifle", weight = 10 },
+	{ kind = "weapon", id = "SMG", weight = 10 },
+	{ kind = "weapon", id = "DMR", weight = 5 },
+	{ kind = "weapon", id = "Pistol", weight = 5 },
+	{ kind = "ammo", weight = 26 },
+	{ kind = "plate", weight = 26 },
+	{ kind = "grenade", weight = 12 },
+}
+
+local COLORS = {
+	weapon = Color3.fromRGB(255, 170, 40),
+	ammo = Color3.fromRGB(210, 210, 210),
+	plate = Color3.fromRGB(120, 190, 255),
+	grenade = Color3.fromRGB(120, 220, 120),
+}
+
+local lootFolder = workspace:FindFirstChild("Loot") or Instance.new("Folder")
+lootFolder.Name = "Loot"
+lootFolder.Parent = workspace
+
+local rng = Random.new()
+local totalWeight = 0
+for _, e in LOOT_TABLE do totalWeight += e.weight end
+
+local function roll()
+	local r = rng:NextNumber(0, totalWeight)
+	for _, e in LOOT_TABLE do
+		r -= e.weight
+		if r <= 0 then return e end
+	end
+	return LOOT_TABLE[#LOOT_TABLE]
+end
+
+local function itemName(kind, id)
+	if kind == "weapon" then
+		local t = weaponsFolder:FindFirstChild(id)
+		return t and t:GetAttribute("DisplayName") or id
+	end
+	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА" })[kind] or kind
+end
+
+local pickup -- объявлена ниже
+
+---------------------------------------------------------------- предмет на земле
+local function spawnLoot(kind, id, pos)
+	local color = COLORS[kind]
+	local m = Instance.new("Model")
+	m.Name = "LootItem"
+	m:SetAttribute("Kind", kind)
+	if id then m:SetAttribute("ItemId", id) end
+
+	local item = Instance.new("Part")
+	item.Name = "Item"
+	item.Anchored = true
+	item.CanCollide = false
+	item.CanTouch = false
+	item.Material = Enum.Material.Metal
+	if kind == "weapon" then
+		-- настоящая модель оружия лежит на боку, а невидимый блок держит подсказку
+		local gm = game:GetService("ReplicatedStorage"):FindFirstChild("GunModels")
+		local model = gm and gm:FindFirstChild(id)
+		local len = model and model:GetAttribute("Length") or 2.5
+		item.Size = Vector3.new(0.8, 0.8, len)
+		item.Transparency = 1
+		item.CFrame = CFrame.new(pos + Vector3.new(0, -1.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		if model then
+			local look = model:Clone()
+			look.Name = "Look"
+			local ret = look:FindFirstChild("Reticle")
+			if ret then ret:Destroy() end
+			for _, p in look:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CastShadow = true
+				end
+			end
+			look:PivotTo(item.CFrame * CFrame.Angles(0, 0, math.rad(90)))
+			look.Parent = m
+		end
+	elseif kind == "ammo" then
+		item.Size = Vector3.new(1.4, 0.9, 1.8)
+		item.Color = Color3.fromRGB(90, 95, 60)
+		item.CFrame = CFrame.new(pos + Vector3.new(0, -1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+	elseif kind == "plate" then
+		item.Size = Vector3.new(1.8, 2.2, 0.35)
+		item.Color = Color3.fromRGB(90, 150, 210)
+		item.CFrame = CFrame.new(pos + Vector3.new(0, -0.35, 0)) * CFrame.Angles(math.rad(-15), rng:NextNumber(0, 6.28), 0)
+	else
+		item.Shape = Enum.PartType.Ball
+		item.Size = Vector3.new(0.9, 0.9, 0.9)
+		item.Color = Color3.fromRGB(60, 75, 45)
+		item.CFrame = CFrame.new(pos + Vector3.new(0, -1, 0))
+	end
+	item.Parent = m
+
+	-- светящийся круг под предметом
+	local glow = Instance.new("Part")
+	glow.Name = "Glow"
+	glow.Shape = Enum.PartType.Cylinder
+	glow.Size = Vector3.new(0.05, 3, 3)
+	glow.CFrame = CFrame.new(pos + Vector3.new(0, -1.45, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	glow.Anchored = true
+	glow.CanCollide = false
+	glow.CanQuery = false
+	glow.CanTouch = false
+	glow.Material = Enum.Material.Neon
+	glow.Color = color
+	glow.Transparency = 0.55
+	glow.CastShadow = false
+	glow.Parent = m
+
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 7
+	light.Brightness = 1.2
+	light.Parent = item
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(160, 20)
+	bb.StudsOffset = Vector3.new(0, 1.8, 0)
+	bb.MaxDistance = 40
+	bb.LightInfluence = 0
+	bb.Parent = item
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 14
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Text = itemName(kind, id)
+	label.Parent = bb
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Подобрать"
+	prompt.ObjectText = itemName(kind, id)
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.Parent = item
+	prompt.Triggered:Connect(function(player)
+		pickup(player, m)
+	end)
+
+	m.PrimaryPart = item
+	m.Parent = lootFolder
+	return m
+end
+
+---------------------------------------------------------------- подбор
+local function weaponTools(player)
+	local list = {}
+	for _, container in { player.Character, player:FindFirstChild("Backpack") } do
+		if container then
+			for _, t in container:GetChildren() do
+				if t:IsA("Tool") and t:GetAttribute("IsWeapon") then table.insert(list, t) end
+			end
+		end
+	end
+	table.sort(list, function(a, b) return (a:GetAttribute("Slot") or 99) < (b:GetAttribute("Slot") or 99) end)
+	return list
+end
+
+local function freeSlot(list)
+	for slot = 1, MAX_WEAPONS do
+		local taken = false
+		for _, t in list do
+			if t:GetAttribute("Slot") == slot then taken = true end
+		end
+		if not taken then return slot end
+	end
+	return nil
+end
+
+local function giveWeapon(player, id, dropPos)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local backpack = player:FindFirstChild("Backpack")
+	local template = weaponsFolder:FindFirstChild(id)
+	if not (hum and backpack and template) then return false end
+
+	local list = weaponTools(player)
+	for _, t in list do
+		if t.Name == id then
+			-- такое оружие уже есть — забираем как патроны к нему
+			ammoEvent:FireClient(player, t, (t:GetAttribute("MagSize") or 30) * 2)
+			return true
+		end
+	end
+
+	local slot = freeSlot(list)
+	local equipNew = char:FindFirstChildOfClass("Tool") == nil
+	if not slot then
+		-- оба слота заняты: меняем оружие в руках, старое бросаем
+		local replaced = char:FindFirstChildOfClass("Tool")
+		if not (replaced and replaced:GetAttribute("IsWeapon")) then replaced = list[#list] end
+		slot = replaced:GetAttribute("Slot") or MAX_WEAPONS
+		equipNew = replaced.Parent == char
+		hum:UnequipTools()
+		replaced:Destroy()
+		spawnLoot("weapon", replaced.Name, dropPos)
+	end
+
+	local tool = template:Clone()
+	tool:SetAttribute("Slot", slot)
+	tool.Parent = backpack
+	if equipNew then hum:EquipTool(tool) end
+	return true
+end
+
+pickup = function(player, m)
+	if not m.Parent or m:GetAttribute("Taken") then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return end
+	local state = char:GetAttribute("DeployState")
+	if state == "plane" or state == "freefall" then return end
+
+	local kind, id = m:GetAttribute("Kind"), m:GetAttribute("ItemId")
+	local pos = m.PrimaryPart.Position + Vector3.new(0, 1, 0)
+	local ok = false
+	if kind == "weapon" then
+		m:SetAttribute("Taken", true)
+		ok = giveWeapon(player, id, pos)
+		if not ok then m:SetAttribute("Taken", nil) end
+	elseif kind == "ammo" then
+		local list = weaponTools(player)
+		for _, t in list do
+			ammoEvent:FireClient(player, t, (t:GetAttribute("MagSize") or 30) * 2)
+		end
+		ok = #list > 0
+	elseif kind == "plate" then
+		local p = char:GetAttribute("Plates") or 0
+		if p < MAX_PLATES then
+			char:SetAttribute("Plates", p + 1)
+			ok = true
+		end
+	elseif kind == "grenade" then
+		local g = char:GetAttribute("Grenades") or 0
+		if g < MAX_GRENADES then
+			char:SetAttribute("Grenades", g + 1)
+			ok = true
+		end
+	end
+	if ok then m:Destroy() end
+end
+
+-- подбор по клавише E из LootClient (надёжнее стандартного нажатия подсказки)
+local pickupEvent = RS:WaitForChild("PickupEvent")
+pickupEvent.OnServerEvent:Connect(function(player, m)
+	if typeof(m) ~= "Instance" or not m:IsDescendantOf(lootFolder) or not m.PrimaryPart then return end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - m.PrimaryPart.Position).Magnitude > 12 then return end
+	pickup(player, m)
+end)
+
+---------------------------------------------------------------- выпадение лута при смерти
+local function onCharacter(player, char)
+	local hum = char:WaitForChild("Humanoid")
+	hum.Died:Connect(function()
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local center = root.Position
+		-- лут выпадает только на карте (в лобби нет)
+		if math.abs(center.X) > 850 or math.abs(center.Z) > 850 then return end
+		local i = 0
+		local function dropPos()
+			i += 1
+			local a = i * 1.3
+			return center + Vector3.new(math.cos(a) * 3, -1, math.sin(a) * 3)
+		end
+		for _, t in weaponTools(player) do
+			spawnLoot("weapon", t.Name, dropPos())
+		end
+		spawnLoot("ammo", nil, dropPos())
+		for _ = 1, math.min(char:GetAttribute("Plates") or 0, 3) do
+			spawnLoot("plate", nil, dropPos())
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
+end)
+for _, player in Players:GetPlayers() do
+	if player.Character then task.spawn(onCharacter, player, player.Character) end
+	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
+end
+
+---------------------------------------------------------------- раскладка лута (заново в начале каждого матча)
+local function spawnAll()
+	lootFolder:ClearAllChildren()
+	local spawned = 0
+	for i, spot in spots:GetChildren() do
+		if rng:NextNumber() < SPAWN_CHANCE then
+			local e = roll()
+			spawnLoot(e.kind, e.id, spot.Position)
+			spawned += 1
+		end
+		if i % 40 == 0 then task.wait() end
+	end
+	print("[Loot] разложено предметов: " .. spawned)
+end
+spawnAll()
+workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
+	if workspace:GetAttribute("MatchState") == "drop" then
+		spawnAll()
+	end
+end)

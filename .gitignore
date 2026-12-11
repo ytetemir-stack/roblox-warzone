@@ -1,0 +1,5 @@
+# Studio / OS
+*.rbxl.lock
+*.rbxlx.lock
+.DS_Store
+Thumbs.db

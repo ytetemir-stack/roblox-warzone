@@ -1,0 +1,322 @@
+-- MatchServer: лобби и матчи.
+--   В лобби игрок встаёт в круг СОЛО / ДУО / ТРИО — попадает в очередь. Как только в очереди кто-то есть,
+--   идёт отсчёт. После него игроки делятся на отряды (1 / 2 / 3 человека) и летят в самолёте на карту.
+--   Умер в матче — возвращаешься в лобби. Последний живой отряд — победитель.
+--   За матч даются кредиты: за участие, за каждое убийство и за победу.
+-- Состояние матча — атрибут Workspace.MatchState: lobby / drop / live / ended
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+
+local Profiles = require(script.Parent:WaitForChild("Profiles"))
+local matchEvent = RS:WaitForChild("MatchEvent")
+local lobby = workspace:WaitForChild("Lobby")
+
+local MODES = { Solo = 1, Duo = 2, Trio = 3 }
+local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО" }
+local COUNTDOWN = 15          -- отсчёт до старта, сек
+local FULL_COUNTDOWN = 5      -- если в очереди набралось много народу — старт быстрее
+local FULL_PLAYERS = 12
+local DROP_TIME = 26          -- сколько летит самолёт
+local END_DELAY = 8           -- экран итогов перед возвратом в лобби
+local MAX_MATCH_TIME = 20 * 60
+local CREDITS_PLAY, CREDITS_KILL, CREDITS_WIN = 50, 100, 500
+local PLANE_START = Vector3.new(-700, 380, -230)
+
+workspace:SetAttribute("MatchState", "lobby")
+workspace:SetAttribute("MatchId", 0)
+workspace:SetAttribute("MatchMode", nil)
+workspace:SetAttribute("SquadsAlive", 0)
+workspace:SetAttribute("PlayersAlive", 0)
+
+---------------------------------------------------------------- зоны очереди в лобби
+local pads = {}
+for _, m in lobby:WaitForChild("Pads"):GetChildren() do
+	local zone = m:FindFirstChild("Zone")
+	if zone and MODES[m.Name] then
+		pads[m.Name] = { model = m, zone = zone, radius = zone:GetAttribute("Radius") or 9, board = m.Sign.Board }
+	end
+end
+
+local queue = { Solo = {}, Duo = {}, Trio = {} }
+local countdownMode, countdownEnd = nil, 0
+
+local function padOf(player)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum) or hum.Health <= 0 then return nil end
+	for mode, pad in pads do
+		local c = pad.zone.Position
+		local d = Vector2.new(hrp.Position.X - c.X, hrp.Position.Z - c.Z).Magnitude
+		if d <= pad.radius and math.abs(hrp.Position.Y - c.Y) < 10 then return mode end
+	end
+	return nil
+end
+
+local function removeFromQueues(player)
+	for _, q in queue do
+		local i = table.find(q, player)
+		if i then table.remove(q, i) end
+	end
+end
+
+local function setCountdown(mode, seconds)
+	countdownMode = mode
+	countdownEnd = os.clock() + (seconds or 0)
+	workspace:SetAttribute("CountdownMode", mode)
+	workspace:SetAttribute("CountdownEnd", mode and (workspace:GetServerTimeNow() + seconds) or nil)
+end
+
+---------------------------------------------------------------- матч
+local matchPlayers = {}   -- player -> { squad, alive, placement }
+local startSquads = 0
+local matchStart = 0
+local matchMode = nil
+local ending = false
+
+local function countAlive()
+	local squads, n, players = {}, 0, 0
+	for p, info in matchPlayers do
+		if info.alive and p.Parent then
+			players += 1
+			if not squads[info.squad] then
+				squads[info.squad] = true
+				n += 1
+			end
+		end
+	end
+	return n, squads, players
+end
+
+local function reward(player, won, placement)
+	local kills = player:GetAttribute("Kills") or 0
+	local credits = CREDITS_PLAY + kills * CREDITS_KILL + (won and CREDITS_WIN or 0)
+	Profiles.addCredits(player, credits)
+	Profiles.addStat(player, "kills", kills)
+	Profiles.addStat(player, "matches", 1)
+	if won then Profiles.addStat(player, "wins", 1) end
+	task.spawn(Profiles.save, player)
+	matchEvent:FireClient(player, "result", {
+		won = won, placement = placement, kills = kills, credits = credits,
+		mode = MODE_NAMES[matchMode] or "", squads = startSquads,
+	})
+end
+
+local function sendHome(player)
+	player:SetAttribute("InMatch", false)
+	player:SetAttribute("DropPending", false)
+	player:SetAttribute("Squad", nil)
+	player:SetAttribute("SquadSize", nil)
+end
+
+local function eliminate(player)
+	local info = matchPlayers[player]
+	if not info or not info.alive then return end
+	info.alive = false
+	local n, squads = countAlive()
+	local placement = nil
+	if not squads[info.squad] then placement = n + 1 end -- весь отряд выбыл
+	if not ending then
+		reward(player, false, placement)
+	end
+	sendHome(player)
+end
+
+local function endMatch(winSquad)
+	if ending then return end
+	ending = true
+	workspace:SetAttribute("MatchState", "ended")
+	for p, info in matchPlayers do
+		if p.Parent and info.alive then
+			local won = winSquad ~= nil and info.squad == winSquad
+			reward(p, won, won and 1 or nil)
+		end
+	end
+	task.wait(END_DELAY)
+	for p, info in matchPlayers do
+		if p.Parent and p:GetAttribute("InMatch") then
+			sendHome(p)
+			p:LoadCharacter()
+		end
+	end
+	matchPlayers = {}
+	matchMode = nil
+	ending = false
+	workspace:SetAttribute("MatchMode", nil)
+	workspace:SetAttribute("SquadsAlive", 0)
+	workspace:SetAttribute("PlayersAlive", 0)
+	workspace:SetAttribute("MatchState", "lobby")
+end
+
+local function startMatch(mode)
+	local size = MODES[mode]
+	local list = {}
+	for _, p in queue[mode] do
+		if p.Parent and not p:GetAttribute("InMatch") then table.insert(list, p) end
+	end
+	queue[mode] = {}
+	if #list == 0 then return end
+
+	local id = (workspace:GetAttribute("MatchId") or 0) + 1
+	matchPlayers = {}
+	matchMode = mode
+	local squads = 0
+	for i, p in list do
+		local sq = math.ceil(i / size)
+		squads = math.max(squads, sq)
+		p:SetAttribute("Queue", nil)
+		p:SetAttribute("InMatch", true)
+		p:SetAttribute("Squad", sq)
+		p:SetAttribute("SquadSize", size)
+		p:SetAttribute("Kills", 0)
+		p:SetAttribute("DropPending", true)
+		matchPlayers[p] = { squad = sq, alive = true }
+	end
+	startSquads = squads
+	matchStart = os.clock()
+	workspace:SetAttribute("MatchId", id)
+	workspace:SetAttribute("MatchMode", mode)
+	workspace:SetAttribute("MatchState", "drop") -- самолёт, зона и лут стартуют по этому сигналу
+	for p in matchPlayers do
+		matchEvent:FireClient(p, "start", { mode = MODE_NAMES[mode], squads = squads })
+		task.spawn(function()
+			pcall(function() p:RequestStreamAroundAsync(PLANE_START, 10) end)
+			if p.Parent then p:LoadCharacter() end
+		end)
+	end
+	task.delay(DROP_TIME, function()
+		if workspace:GetAttribute("MatchId") == id and workspace:GetAttribute("MatchState") == "drop" then
+			workspace:SetAttribute("MatchState", "live")
+		end
+	end)
+end
+
+local function checkEnd()
+	local n, squads, players = countAlive()
+	workspace:SetAttribute("SquadsAlive", n)
+	workspace:SetAttribute("PlayersAlive", players)
+	if ending then return end
+	if n == 0 then
+		task.spawn(endMatch, nil)
+	elseif n == 1 and (startSquads > 1 or workspace:GetAttribute("ZoneState") == "done") then
+		local win = next(squads)
+		task.spawn(endMatch, win)
+	elseif os.clock() - matchStart > MAX_MATCH_TIME then
+		task.spawn(endMatch, nil)
+	end
+end
+
+---------------------------------------------------------------- игроки
+local function onCharacter(player, char)
+	local hum = char:WaitForChild("Humanoid")
+	hum.Died:Connect(function()
+		if matchPlayers[player] and matchPlayers[player].alive and player:GetAttribute("InMatch") then
+			eliminate(player)
+		end
+	end)
+end
+
+local function onPlayer(player)
+	player:SetAttribute("InMatch", false)
+	player:SetAttribute("DropPending", false)
+	player.CharacterAdded:Connect(function(c) onCharacter(player, c) end)
+	if player.Character then task.spawn(onCharacter, player, player.Character) end
+end
+Players.PlayerAdded:Connect(onPlayer)
+for _, p in Players:GetPlayers() do onPlayer(p) end
+Players.PlayerRemoving:Connect(function(p)
+	removeFromQueues(p)
+	if matchPlayers[p] then matchPlayers[p].alive = false end
+end)
+
+---------------------------------------------------------------- таблички над зонами
+local function updatePads()
+	local state = workspace:GetAttribute("MatchState")
+	for mode, pad in pads do
+		local n = #queue[mode]
+		local status
+		if state ~= "lobby" then
+			status = "ИДЁТ МАТЧ — ЖДИТЕ"
+		elseif countdownMode == mode then
+			status = "СТАРТ ЧЕРЕЗ " .. math.max(0, math.ceil(countdownEnd - os.clock()))
+		elseif countdownMode then
+			status = "СНАЧАЛА " .. MODE_NAMES[countdownMode]
+		else
+			status = "ВСТАНЬ В КРУГ"
+		end
+		pad.board.Count.Text = "В ОЧЕРЕДИ: " .. n
+		pad.board.Status.Text = status
+	end
+end
+
+---------------------------------------------------------------- таблица лидеров
+local boardGui = lobby:FindFirstChild("Leaderboard") and lobby.Leaderboard.Board.BoardGui
+local function updateBoard()
+	if not boardGui then return end
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		local d = Profiles.get(p)
+		if d then table.insert(list, { name = p.DisplayName, wins = d.wins or 0, kills = d.kills or 0 }) end
+	end
+	table.sort(list, function(a, b)
+		if a.wins ~= b.wins then return a.wins > b.wins end
+		return a.kills > b.kills
+	end)
+	for i = 1, 8 do
+		local row = boardGui:FindFirstChild("Row" .. i)
+		local e = list[i]
+		if row then
+			row.Text = e and string.format("%d. %s  —  побед: %d   убийств: %d", i, e.name, e.wins, e.kills) or ""
+			row.TextColor3 = (i == 1) and Color3.fromRGB(255, 205, 90) or Color3.new(1, 1, 1)
+		end
+	end
+end
+
+---------------------------------------------------------------- главный цикл
+local boardTimer = 0
+while true do
+	task.wait(0.25)
+	-- кто в каком круге
+	for _, p in Players:GetPlayers() do
+		if not p:GetAttribute("InMatch") then
+			local mode = padOf(p)
+			if mode ~= p:GetAttribute("Queue") then
+				removeFromQueues(p)
+				if mode then table.insert(queue[mode], p) end
+				p:SetAttribute("Queue", mode)
+			end
+		end
+	end
+
+	local state = workspace:GetAttribute("MatchState")
+	if state == "lobby" then
+		if countdownMode and #queue[countdownMode] == 0 then
+			setCountdown(nil)
+		end
+		if not countdownMode then
+			local best, bestN = nil, 0
+			for mode, q in queue do
+				if #q > bestN then best, bestN = mode, #q end
+			end
+			if best then setCountdown(best, COUNTDOWN) end
+		else
+			if #queue[countdownMode] >= FULL_PLAYERS and countdownEnd - os.clock() > FULL_COUNTDOWN then
+				setCountdown(countdownMode, FULL_COUNTDOWN)
+			end
+			if os.clock() >= countdownEnd then
+				local mode = countdownMode
+				setCountdown(nil)
+				startMatch(mode)
+			end
+		end
+	elseif state == "drop" or state == "live" then
+		checkEnd()
+	end
+
+	updatePads()
+	boardTimer -= 0.25
+	if boardTimer <= 0 then
+		boardTimer = 5
+		updateBoard()
+	end
+end
