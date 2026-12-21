@@ -133,3 +133,9 @@ UIS.InputBegan:Connect(function(input)
 		reload()
 	end
 end)
+
+-- кнопка перезарядки на телефоне
+local reloadTouch = require(game:GetService("ReplicatedStorage"):WaitForChild("Controls")).on("reload", function()
+	if tool.Parent == player.Character then reload() end
+end)
+script.Destroying:Connect(function() reloadTouch:Disconnect() end)

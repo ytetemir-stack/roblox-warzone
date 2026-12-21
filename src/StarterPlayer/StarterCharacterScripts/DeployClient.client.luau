@@ -75,6 +75,18 @@ UIS.InputBegan:Connect(function(input)
 	end
 end)
 
+-- кнопка ПРЫГНУТЬ / ПАРАШЮТ на телефоне
+local Controls = require(RS:WaitForChild("Controls"))
+local deployTouch = Controls.on("deploy", function()
+	local s = state()
+	if s == "plane" then
+		dropEvent:FireServer("jump")
+	elseif s == "freefall" or canChute() then
+		dropEvent:FireServer("open")
+	end
+end)
+script.Destroying:Connect(function() deployTouch:Disconnect() end)
+
 -- Камера от 3 лица в самолёте / падении / на парашюте: крутится мышкой, колесо — зум.
 local DIST = { plane = 85, freefall = 16, parachute = 20 }
 local SENS = 0.0045
@@ -82,6 +94,14 @@ local yaw, pitch = nil, math.rad(-15)
 local curDist = nil
 local zoomMul = 1
 local active = false
+
+-- на телефоне камеру в воздухе крутит палец (мышиного сдвига там нет)
+local touchDelta = Vector2.zero
+UIS.InputChanged:Connect(function(input, gp)
+	if not gp and input.UserInputType == Enum.UserInputType.Touch then
+		touchDelta += Vector2.new(input.Delta.X, input.Delta.Y)
+	end
+end)
 
 local camRay = RaycastParams.new()
 camRay.FilterType = Enum.RaycastFilterType.Exclude
@@ -149,7 +169,10 @@ local function onRender()
 				end
 			end
 		end
-		hint.Text = canChute() and "[ПРОБЕЛ] ПАРАШЮТ" or ""
+		local chute = canChute()
+		if char:GetAttribute("CanChute") ~= chute then char:SetAttribute("CanChute", chute) end
+		hint.Text = chute and not Controls.isTouch() and "[ПРОБЕЛ] ПАРАШЮТ" or ""
+		touchDelta = Vector2.zero
 		return
 	end
 
@@ -163,7 +186,7 @@ local function onRender()
 			yaw = math.atan2(-lv.X, -lv.Z) + math.rad(25)
 			pitch = math.rad(-48)
 		end
-		hint.Text = "[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ"
+		hint.Text = Controls.isTouch() and "" or "[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ"
 	else
 		target = hrp.Position + Vector3.new(0, 2.5, 0)
 		if not yaw then
@@ -171,14 +194,15 @@ local function onRender()
 			yaw = math.atan2(-lv.X, -lv.Z)
 			pitch = math.rad(-45)
 		end
-		hint.Text = (s == "freefall") and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or ""
+		hint.Text = (s == "freefall" and not Controls.isTouch()) and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or ""
 		showCharacter()
 	end
 	active = true
 
 	camera.CameraType = Enum.CameraType.Scriptable
 	UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
-	local d = UIS:GetMouseDelta()
+	local d = Controls.isTouch() and touchDelta or UIS:GetMouseDelta()
+	touchDelta = Vector2.zero
 	yaw -= d.X * SENS
 	pitch = math.clamp(pitch - d.Y * SENS, math.rad(-80), math.rad(65))
 

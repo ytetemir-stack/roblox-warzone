@@ -151,12 +151,19 @@ local function tryMantle()
 	return false
 end
 
+local Controls = require(game:GetService("ReplicatedStorage"):WaitForChild("Controls"))
+
 -- Пробел у препятствия
 UIS.InputBegan:Connect(function(input)
 	if UIS:GetFocusedTextBox() then return end
 	if input.KeyCode == Enum.KeyCode.Space then
 		tryMantle()
 	end
+end)
+
+-- на телефоне — кнопка прыжка у препятствия
+UIS.JumpRequest:Connect(function()
+	if Controls.isTouch() then tryMantle() end
 end)
 
 -- держишь Пробел в прыжке — цепляемся за край

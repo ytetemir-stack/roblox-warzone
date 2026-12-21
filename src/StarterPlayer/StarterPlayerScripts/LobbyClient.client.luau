@@ -65,6 +65,7 @@ local hint = text(gui, {
 ---------------------------------------------------------------- тир: стойка с оружием и подсказки
 local rangeEvent = RS:WaitForChild("RangeEvent")
 local Zones = require(RS:WaitForChild("LobbyZones"))
+local Controls = require(RS:WaitForChild("Controls"))
 local GUN_NAMES = { Rifle = "АВТОМАТ", SMG = "ПП", DMR = "ВИНТОВКУ", Pistol = "ПИСТОЛЕТ" }
 local stands = {}
 local rackModel = lobby:WaitForChild("Range"):WaitForChild("Rack", 10)
@@ -79,6 +80,13 @@ local takePrompt = text(gui, {
 })
 corner(takePrompt, 8)
 local nearGun = nil
+-- на телефоне по этой подсказке просто тапают
+takePrompt.Active = true
+takePrompt.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch and nearGun and not player:GetAttribute("InMatch") then
+		rangeEvent:FireServer("take", nearGun)
+	end
+end)
 
 local toast = text(gui, {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.fromOffset(460, 36),
@@ -266,7 +274,7 @@ matchEvent.OnClientEvent:Connect(function(kind, info)
 	info = info or {}
 	if kind == "start" then
 		showBanner("МАТЧ НАЧИНАЕТСЯ", GOLD, info.mode or "", "Отрядов в матче: " .. tostring(info.squads or 1),
-			"ПРОБЕЛ — прыгнуть из самолёта", 5)
+			Controls.isTouch() and "Жми ПРЫГНУТЬ, когда выбрал место" or "ПРОБЕЛ — прыгнуть из самолёта", 5)
 	elseif kind == "result" then
 		local place = info.placement and ("МЕСТО #" .. info.placement .. (info.squads and (" из " .. info.squads) or "")) or "ТВОЙ ОТРЯД ЕЩЁ В ИГРЕ"
 		if info.won then
@@ -400,7 +408,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		takePrompt.Visible = nearGun ~= nil
 		if nearGun then
-			takePrompt.Text = '<font color="#ffc850">[E]</font>  ВЗЯТЬ ' .. (GUN_NAMES[nearGun] or nearGun)
+			takePrompt.Text = (Controls.isTouch() and "" or '<font color="#ffc850">[E]</font>  ') .. "ВЗЯТЬ "  .. (GUN_NAMES[nearGun] or nearGun)
 		end
 
 		-- зоны магазинов

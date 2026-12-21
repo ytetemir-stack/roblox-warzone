@@ -298,6 +298,9 @@ end)
 UIS.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton2 then aiming = false end
 end)
+-- на телефоне прицел включается и выключается нажатием
+local aimTouch = require(game:GetService("ReplicatedStorage"):WaitForChild("Controls")).on("aim", function() aiming = not aiming end)
+script.Destroying:Connect(function() aimTouch:Disconnect() end)
 
 local function approach(a, b, speed, dt)
 	return a + (b - a) * math.min(1, dt * speed)

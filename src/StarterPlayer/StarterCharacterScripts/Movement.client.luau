@@ -9,6 +9,7 @@ local char = script.Parent
 local hum = char:WaitForChild("Humanoid")
 local hrp = char:WaitForChild("HumanoidRootPart")
 local stanceEvent = RS:WaitForChild("StanceEvent")
+local Controls = require(RS:WaitForChild("Controls"))
 
 -- скорости
 local SPEED = { stand = 14, sprint = 22, crouch = 8, prone = 4 }
@@ -81,6 +82,17 @@ local function onCrouchKey()
 	end
 end
 
+local function toggleSprint()
+	if stance == "crouch" or stance == "prone" then
+		setStance("stand")
+	end
+	sprintOn = not sprintOn
+end
+
+local function toggleProne()
+	if stance == "prone" then setStance("stand") else setStance("prone") end
+end
+
 -- C опрашиваем каждый кадр (ниже в Heartbeat), так надёжнее, чем событие
 -- gameProcessed не смотрим, проверяем только, не пишет ли игрок в чат
 UIS.InputBegan:Connect(function(input)
@@ -88,15 +100,23 @@ UIS.InputBegan:Connect(function(input)
 	local key = input.KeyCode
 
 	if key == Enum.KeyCode.LeftShift then
-		if stance == "crouch" or stance == "prone" then
-			setStance("stand")
-		end
-		sprintOn = not sprintOn
+		toggleSprint()
 	elseif key == Enum.KeyCode.LeftControl then
 		onCrouchKey()
 	elseif key == Enum.KeyCode.Z then
-		if stance == "prone" then setStance("stand") else setStance("prone") end
+		toggleProne()
 	end
+end)
+
+-- кнопки на телефоне (скрипт персонажа пересоздаётся после смерти, поэтому старые подписки снимаем)
+local touch = {
+	Controls.on("sprint", function() if hum.Health > 0 then toggleSprint() end end),
+	Controls.on("crouch", function() if hum.Health > 0 then onCrouchKey() end end),
+	Controls.on("prone", function() if hum.Health > 0 then toggleProne() end end),
+	Controls.on("aim", function() sprintOn = false end),
+}
+script.Destroying:Connect(function()
+	for _, c in touch do c:Disconnect() end
 end)
 
 UIS.JumpRequest:Connect(function()

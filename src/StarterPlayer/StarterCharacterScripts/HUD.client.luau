@@ -409,6 +409,28 @@ UIS.InputChanged:Connect(function(input, gp)
 	end
 end)
 
+-- кнопки на телефоне
+local Controls = require(RS:WaitForChild("Controls"))
+local touch = {
+	Controls.on("swap", function() cycle(1) end),
+	Controls.on("plate", function() plateEvent:FireServer() end),
+	Controls.on("grenade", function() grenadeEvent:FireServer(camera.CFrame.LookVector) end),
+}
+script.Destroying:Connect(function()
+	for _, c in touch do c:Disconnect() end
+end)
+-- экран телефона маленький, а углы снизу заняты джойстиком и кнопками: уменьшаем HUD и убираем его из-под пальцев
+if Controls.isTouch() then
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.65
+	scale.Parent = card
+	scale:Clone().Parent = wp
+	card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8)
+	equip.Visible = false -- число пластин и так видно по броне, а вставляет их кнопка БРОНЯ
+	insertBox.Position = UDim2.new(0.5, 0, 1, -70)
+	wp.AnchorPoint, wp.Position = Vector2.new(1, 0), UDim2.new(1, -24, 0, 66)
+end
+
 -- как только оказался на земле, достаём основное оружие
 local function autoEquip()
 	if char:GetAttribute("DeployState") == "landed" and player:GetAttribute("InMatch") and not char:FindFirstChildOfClass("Tool") then
