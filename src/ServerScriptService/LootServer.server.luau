@@ -10,6 +10,7 @@ local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 
 local Bots = require(script.Parent:WaitForChild("Bots"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
 local weaponsFolder = SS:WaitForChild("Weapons")
 local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
@@ -268,7 +269,10 @@ pickup = function(player, m)
 			ok = true
 		end
 	end
-	if ok then m:Destroy() end
+	if ok then
+		m:Destroy()
+		Progress.event(player, "loot", 1)
+	end
 end
 
 -- подбор по клавише E из LootClient (надёжнее стандартного нажатия подсказки)

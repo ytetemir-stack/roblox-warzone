@@ -13,6 +13,8 @@ pcall(function() store = DataStoreService:GetDataStore(STORE_NAME) end)
 local Profiles = {}
 local data = {}
 local loaded = {}
+local loadedEvent = Instance.new("BindableEvent")
+Profiles.Loaded = loadedEvent.Event -- (игрок) профиль готов
 
 local function defaults()
 	return { credits = START_CREDITS, wins = 0, kills = 0, matches = 0, owned = {}, camo = "default", chute = "default" }
@@ -56,8 +58,10 @@ local function load(player)
 		end
 	end
 	if type(d.owned) ~= "table" then d.owned = {} end
+	if not player.Parent then return end -- вышел, пока грузилось
 	data[player] = d
 	Profiles.publish(player)
+	loadedEvent:Fire(player)
 end
 
 function Profiles.save(player)

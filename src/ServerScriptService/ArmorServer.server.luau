@@ -1,6 +1,7 @@
 -- ArmorServer: броня как в варзоне — 3 пластины по 50, вставка пластины на 4
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local Progress = require(script.Parent:WaitForChild("Progress"))
 local plateEvent = RS:WaitForChild("PlateEvent")
 
 local PLATE_HP = 50
@@ -36,6 +37,7 @@ plateEvent.OnServerEvent:Connect(function(player)
 		local newArmor = math.min(maxArmor, (math.floor(armor / PLATE_HP) + 1) * PLATE_HP)
 		char:SetAttribute("Armor", newArmor)
 		char:SetAttribute("Plates", (char:GetAttribute("Plates") or 1) - 1)
+		if player:GetAttribute("InMatch") then Progress.event(player, "plates", 1) end
 	end
 	char:SetAttribute("Inserting", false)
 end)

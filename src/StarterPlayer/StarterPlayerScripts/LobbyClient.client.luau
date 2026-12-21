@@ -154,7 +154,7 @@ local function rebuildShop()
 	local equipped = player:GetAttribute(shopKind == "chute" and "Chute" or "Camo") or "default"
 	local money = player:GetAttribute("Credits") or 0
 	for i, it in Catalog.list(shopKind) do
-		local isOwned = it.price == 0 or owned[shopKind .. "_" .. it.id]
+		local isOwned = Catalog.available(it, owned[shopKind .. "_" .. it.id], player:GetAttribute("Level") or 1)
 		local isEq = equipped == it.id
 		local card = new("TextButton", {
 			LayoutOrder = i, Text = "", AutoButtonColor = true,
@@ -173,13 +173,15 @@ local function rebuildShop()
 			st = '<font color="#ffc850">ВЫБРАНО</font>'
 		elseif isOwned then
 			st = '<font color="#8ee69c">КУПЛЕНО — выбрать</font>'
+		elseif it.level then
+			st = '<font color="#ff7a6e">УРОВЕНЬ ' .. it.level .. '</font>'
 		else
 			local col = money >= it.price and "#ffffff" or "#ff7a6e"
 			st = string.format('<font color="%s">%d КРЕДИТОВ</font>', col, it.price)
 		end
 		text(card, { Position = UDim2.fromOffset(62, 34), Size = UDim2.new(1, -68, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, Text = st })
 		text(card, { Position = UDim2.fromOffset(10, 62), Size = UDim2.new(1, -20, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13,
-			TextColor3 = Color3.fromRGB(160, 166, 180), Text = isEq and "сейчас на тебе" or (isOwned and "нажми, чтобы надеть" or "нажми, чтобы купить") })
+			TextColor3 = Color3.fromRGB(160, 166, 180), Text = isEq and "сейчас на тебе" or (isOwned and "нажми, чтобы надеть" or it.level and "открывается за уровень" or "нажми, чтобы купить") })
 		card.MouseButton1Click:Connect(function()
 			if busy or isEq then return end
 			busy = true
@@ -194,6 +196,7 @@ local function openShop(kind)
 	if shopKind == kind then return end
 	shopKind = kind
 	shop.Visible = kind ~= nil
+	player:SetAttribute("ShopOpen", kind ~= nil) -- панель уровня уступает место
 	if kind == "chute" then
 		shopTitle.Text = "ПАРАШЮТЫ"
 		shopSub.Text = "Цвет купола — виден всем при прыжке"
@@ -279,10 +282,10 @@ matchEvent.OnClientEvent:Connect(function(kind, info)
 		local place = info.placement and ("МЕСТО #" .. info.placement .. (info.squads and (" из " .. info.squads) or "")) or "ТВОЙ ОТРЯД ЕЩЁ В ИГРЕ"
 		if info.won then
 			showBanner("ПОБЕДА!", GOLD, "ПОСЛЕДНИЙ ЖИВОЙ ОТРЯД — " .. (info.mode or ""),
-				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ", 8)
+				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 8)
 		else
 			showBanner("ТЫ ВЫБЫЛ", Color3.fromRGB(255, 95, 85), place,
-				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ", 7)
+				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 7)
 		end
 	end
 end)

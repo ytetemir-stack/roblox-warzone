@@ -14,6 +14,16 @@ Catalog.Camos = {
 	{ id = "gold", name = "ЗОЛОТО", price = 2500, color = Color3.fromRGB(240, 185, 60), material = Enum.Material.Foil },
 }
 
+-- эти камуфляжи не продаются: открываются сами на нужном уровне
+for _, it in {
+	{ id = "mint", name = "МЯТА", price = 0, level = 3, color = Color3.fromRGB(120, 220, 180), material = Enum.Material.Metal },
+	{ id = "sunset", name = "ЗАКАТ", price = 0, level = 6, color = Color3.fromRGB(255, 120, 70), material = Enum.Material.Metal },
+	{ id = "violet", name = "ФИОЛЕТ", price = 0, level = 10, color = Color3.fromRGB(150, 70, 240), material = Enum.Material.Neon },
+	{ id = "obsidian", name = "ОБСИДИАН", price = 0, level = 20, color = Color3.fromRGB(24, 20, 34), material = Enum.Material.Glass },
+} do
+	table.insert(Catalog.Camos, it)
+end
+
 Catalog.Chutes = {
 	{ id = "default", name = "ХАКИ", price = 0, color = Color3.fromRGB(85, 95, 60), material = Enum.Material.Fabric },
 	{ id = "white", name = "СНЕГ", price = 150, color = Color3.fromRGB(238, 240, 245), material = Enum.Material.Fabric },
@@ -26,6 +36,12 @@ Catalog.Chutes = {
 
 function Catalog.list(kind)
 	return kind == "chute" and Catalog.Chutes or Catalog.Camos
+end
+
+-- можно ли надеть вещь: owned — куплена ли, level — уровень игрока
+function Catalog.available(item, owned, level)
+	if item.level then return level >= item.level end
+	return item.price == 0 or owned
 end
 
 function Catalog.find(kind, id)

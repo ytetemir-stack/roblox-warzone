@@ -11,6 +11,7 @@ local RS = game:GetService("ReplicatedStorage")
 
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local lobby = workspace:WaitForChild("Lobby")
 
@@ -105,9 +106,10 @@ local function reward(player, won, placement)
 	Profiles.addStat(player, "kills", kills)
 	Profiles.addStat(player, "matches", 1)
 	if won then Profiles.addStat(player, "wins", 1) end
+	local xp = Progress.matchDone(player, { kills = kills, botKills = botKills, won = won, placement = placement })
 	task.spawn(Profiles.save, player)
 	matchEvent:FireClient(player, "result", {
-		won = won, placement = placement, kills = kills, credits = credits,
+		won = won, placement = placement, kills = kills, credits = credits, xp = xp,
 		mode = MODE_NAMES[matchMode] or "", squads = startSquads,
 	})
 end
