@@ -8,11 +8,11 @@ local Players = game:GetService("Players")
 local MAP_HALF = 600
 local START_RADIUS = 950
 local PHASES = {
-	{ wait = 90, shrink = 60, radius = 420, dps = 2 },
-	{ wait = 60, shrink = 45, radius = 240, dps = 4 },
-	{ wait = 45, shrink = 40, radius = 120, dps = 7 },
-	{ wait = 35, shrink = 30, radius = 50, dps = 11 },
-	{ wait = 25, shrink = 25, radius = 0, dps = 16 },
+	{ wait = 60, shrink = 45, radius = 420, dps = 2 },
+	{ wait = 40, shrink = 35, radius = 240, dps = 4 },
+	{ wait = 30, shrink = 30, radius = 120, dps = 7 },
+	{ wait = 25, shrink = 25, radius = 50, dps = 11 },
+	{ wait = 15, shrink = 20, radius = 0, dps = 16 },
 }
 local SEGMENTS = 72
 local WALL_HEIGHT = 900

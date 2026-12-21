@@ -1,0 +1,418 @@
+-- Bots: боты, которые заполняют матч, если живых игроков мало.
+--   Появляются на точках лута в начале матча, ходят по карте, держатся зоны, стреляют в игроков и друг в друга.
+--   Каждый бот — отдельный отряд (атрибут Squad, как у игроков). Над головой честно написано «БОТ».
+--   MatchServer вызывает Bots.start / Bots.clear, LootServer слушает Bots.Died, чтобы выкинуть лут.
+local Players = game:GetService("Players")
+local PathfindingService = game:GetService("PathfindingService")
+local RS = game:GetService("ReplicatedStorage")
+local SS = game:GetService("ServerStorage")
+local Debris = game:GetService("Debris")
+
+local Damage = require(script.Parent:WaitForChild("Damage"))
+
+local Bots = {}
+
+-- сложность: чтобы боты стали злее, подними HIT_CHANCE и DAMAGE
+local DAMAGE = 10              -- урон одной пули
+local HIT_CHANCE = 0.5         -- шанс попасть вблизи; с расстоянием падает
+local MIN_HIT_CHANCE = 0.12
+local SIGHT = 140              -- на каком расстоянии замечает врага
+local ANGRY_SIGHT = 300        -- на каком расстоянии отвечает тому, кто в него стрелял
+local ARMOR = 50               -- одна пластина (у игрока три)
+local LANDING_GRACE = 4        -- столько секунд после приземления в игрока не стреляют
+local THINK = 0.2              -- как часто бот думает, сек
+local WALK_SPEED = 14
+local MIN_SPAWN_GAP = 60       -- минимум между ботами на старте
+
+local WEAPONS = { "Rifle", "SMG", "Pistol" }
+local NAMES = { "Снежок", "Пельмень", "Валенок", "Сугроб", "Пингвин", "Морж", "Борщ", "Кефир", "Тапок", "Мороз", "Чайник", "Кактус", "Батон", "Хомяк", "Шуруп" }
+local SKINS = { Color3.fromRGB(234, 184, 146), Color3.fromRGB(204, 142, 105), Color3.fromRGB(124, 92, 70), Color3.fromRGB(255, 204, 153) }
+local CLOTHES = { Color3.fromRGB(196, 62, 62), Color3.fromRGB(58, 110, 196), Color3.fromRGB(74, 142, 84), Color3.fromRGB(226, 150, 48), Color3.fromRGB(132, 84, 176), Color3.fromRGB(70, 78, 92) }
+local ANIMS = { idle = "rbxassetid://507766388", run = "rbxassetid://507767714", hold = "rbxassetid://507768375" }
+
+local rng = Random.new()
+local alive = {}        -- модель бота -> номер отряда
+local generation = 0    -- растёт с каждым матчем: старые боты по нему понимают, что пора остановиться
+local landedAt = setmetatable({}, { __mode = "k" }) -- персонаж игрока -> когда приземлился
+
+local died = Instance.new("BindableEvent")
+Bots.Died = died.Event  -- (позиция, имя оружия)
+
+---------------------------------------------------------------- модель
+local template
+
+local function getTemplate()
+	if template then return template end
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		warn("[Bots] не удалось создать модель бота: " .. tostring(model))
+		return nil
+	end
+	local animate = model:FindFirstChild("Animate")
+	if animate then animate:Destroy() end -- анимации включаем сами
+	template = model
+	return template
+end
+
+local function paint(char)
+	local skin = SKINS[rng:NextInteger(1, #SKINS)]
+	local shirt = CLOTHES[rng:NextInteger(1, #CLOTHES)]
+	local pants = CLOTHES[rng:NextInteger(1, #CLOTHES)]
+	local bc = char:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+	bc.HeadColor3 = skin
+	bc.LeftArmColor3, bc.RightArmColor3, bc.TorsoColor3 = shirt, shirt, shirt
+	bc.LeftLegColor3, bc.RightLegColor3 = pants, pants
+	bc.Parent = char
+end
+
+local function giveGun(char, hum)
+	local id = WEAPONS[rng:NextInteger(1, #WEAPONS)]
+	local source = SS:WaitForChild("Weapons"):FindFirstChild(id)
+	if not source then return nil end
+	local tool = source:Clone()
+	for _, d in tool:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then d:Destroy() end -- за бота стреляет этот модуль
+	end
+	hum:EquipTool(tool)
+	return tool
+end
+
+local function loadAnim(animator, id, priority)
+	local a = Instance.new("Animation")
+	a.AnimationId = id
+	local track = animator:LoadAnimation(a)
+	track.Looped = true
+	track.Priority = priority
+	return track
+end
+
+---------------------------------------------------------------- зрение и выстрел
+local function canSee(from, char, targetChar)
+	local head = targetChar:FindFirstChild("Head")
+	if not head then return false end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	local hit = workspace:Raycast(from, head.Position - from, params)
+	return hit == nil or hit.Instance:IsDescendantOf(targetChar)
+end
+
+local function playerTarget(player)
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not (hum and hum.Health > 0 and player:GetAttribute("InMatch")) then return nil end
+	if c:GetAttribute("DeployState") ~= "landed" then return nil end
+	landedAt[c] = landedAt[c] or os.clock()
+	if os.clock() - landedAt[c] < LANDING_GRACE then return nil end
+	return c
+end
+
+local function findTarget(bot)
+	local pos = bot.root.Position
+	local eye = bot.head.Position
+	local options = {}
+	local function consider(c, maxDist)
+		local r = c:FindFirstChild("HumanoidRootPart")
+		local d = r and (r.Position - pos).Magnitude
+		if d and d <= maxDist then table.insert(options, { char = c, dist = d }) end
+	end
+	local angryAt = bot.char:GetAttribute("LastAttackerId")
+	for _, p in Players:GetPlayers() do
+		local c = playerTarget(p)
+		if c then consider(c, p.UserId == angryAt and ANGRY_SIGHT or SIGHT) end
+	end
+	for c, squad in alive do
+		if squad ~= bot.squad then consider(c, SIGHT) end
+	end
+	table.sort(options, function(a, b) return a.dist < b.dist end)
+	for i = 1, math.min(#options, 4) do -- лучи недешёвые, проверяем только ближайших
+		if canSee(eye, bot.char, options[i].char) then return options[i].char, options[i].dist end
+	end
+	return nil
+end
+
+local function tracer(from, to)
+	local dist = (to - from).Magnitude
+	if dist < 0.1 then return end
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 210, 120)
+	p.Transparency = 0.3
+	p.Size = Vector3.new(0.05, 0.05, dist)
+	p.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -dist / 2)
+	p.Parent = workspace
+	Debris:AddItem(p, 0.04)
+end
+
+local function shootOnce(bot, target, dist)
+	local hum = target:FindFirstChildOfClass("Humanoid")
+	local torso = target:FindFirstChild("UpperTorso") or target:FindFirstChild("HumanoidRootPart")
+	if not (hum and torso) or hum.Health <= 0 then return end
+	local handle = bot.tool and bot.tool:FindFirstChild("Handle")
+	local muzzle = handle and handle.Position or bot.head.Position
+
+	local chance = math.max(MIN_HIT_CHANCE, HIT_CHANCE - dist / 300)
+	local root = target:FindFirstChild("HumanoidRootPart")
+	if root and root.AssemblyLinearVelocity.Magnitude > 18 then chance *= 0.6 end -- по бегущему попасть сложнее
+
+	local aim = torso.Position
+	if rng:NextNumber() < chance then
+		Damage.apply(hum, DAMAGE, bot.char)
+	else
+		aim += rng:NextUnitVector() * rng:NextNumber(2, 5)
+	end
+	tracer(muzzle, aim)
+	local sound = bot.tool and bot.tool:GetAttribute("ShotSound") or ""
+	local speed = bot.tool and bot.tool:GetAttribute("SoundSpeed") or 1
+	RS.ShotFX:FireAllClients(bot.char, muzzle, sound, speed)
+end
+
+---------------------------------------------------------------- куда идти
+local function zoneTarget()
+	-- пока зона ждёт, ориентируемся на следующий круг; бежим туда заранее
+	local c = workspace:GetAttribute("ZoneNextCenter") or workspace:GetAttribute("ZoneCenter")
+	local r = workspace:GetAttribute("ZoneNextRadius") or workspace:GetAttribute("ZoneRadius")
+	return c, r
+end
+
+local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+
+local function pickDestination(bot, spots)
+	local center, radius = zoneTarget()
+	for _ = 1, 12 do
+		local p = spots[rng:NextInteger(1, #spots)].Position
+		local inZone = not center or (flat(p) - flat(center)).Magnitude < math.max(radius * 0.85, 12)
+		if inZone and (p - bot.root.Position).Magnitude < 350 then return p end
+	end
+	if not center then return bot.root.Position end
+	local a = rng:NextNumber(0, 2 * math.pi)
+	local p = center + Vector3.new(math.cos(a), 0, math.sin(a)) * radius * 0.5
+	local hit = workspace:Raycast(Vector3.new(p.X, 300, p.Z), Vector3.new(0, -600, 0))
+	return hit and hit.Position or Vector3.new(p.X, bot.root.Position.Y, p.Z)
+end
+
+local function planRoute(bot, goal)
+	bot.goal, bot.route, bot.step = goal, nil, 1
+	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
+	local ok = pcall(function() path:ComputeAsync(bot.root.Position, goal) end)
+	if ok and path.Status == Enum.PathStatus.Success then
+		bot.route = path:GetWaypoints()
+	end
+end
+
+local function walk(bot, spots)
+	local pos = bot.root.Position
+	local now = os.clock()
+
+	-- застрял: прыгаем и ищем другую дорогу
+	if now - bot.checkAt > 2 then
+		if (pos - bot.checkPos).Magnitude < 1.5 then
+			bot.hum.Jump = true
+			bot.goal = nil
+		end
+		bot.checkAt, bot.checkPos = now, pos
+	end
+
+	-- зона сменилась, а цель осталась снаружи
+	local center, radius = zoneTarget()
+	if bot.goal and center and (flat(bot.goal) - flat(center)).Magnitude > math.max(radius, 12) then bot.goal = nil end
+
+	if not bot.goal or (flat(bot.goal) - flat(pos)).Magnitude < 5 then
+		if now < bot.planAt then return end
+		bot.planAt = now + 1.5
+		planRoute(bot, pickDestination(bot, spots))
+	end
+	local route = bot.route
+	if not route then
+		bot.hum:MoveTo(bot.goal) -- путь не нашёлся: идём напрямик
+		return
+	end
+	while route[bot.step] and (flat(route[bot.step].Position) - flat(pos)).Magnitude < 3 do
+		bot.step += 1
+	end
+	local point = route[bot.step]
+	if not point then
+		bot.goal = nil
+		return
+	end
+	if point.Action == Enum.PathWaypointAction.Jump then bot.hum.Jump = true end
+	bot.hum:MoveTo(point.Position)
+end
+
+---------------------------------------------------------------- бой
+local function fight(bot, target, dist)
+	local root = target:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local now = os.clock()
+	local toTarget = flat(root.Position - bot.root.Position)
+	if toTarget.Magnitude > 0.1 then
+		bot.align.CFrame = CFrame.lookAt(Vector3.zero, toTarget)
+	end
+	bot.align.Enabled = true
+	bot.hum.AutoRotate = false
+
+	-- шагаем вбок, чтобы не стоять столбом
+	if now >= bot.strafeAt then
+		bot.strafeAt = now + rng:NextNumber(0.8, 1.6)
+		local side = bot.root.CFrame.RightVector * (rng:NextNumber() < 0.5 and -7 or 7)
+		local ahead = dist > 60 and bot.root.CFrame.LookVector * 8 or Vector3.zero
+		bot.hum:MoveTo(bot.root.Position + side + ahead)
+	end
+
+	if now < bot.shootAt then return end
+	local shots = rng:NextInteger(3, 5)
+	bot.shootAt = now + shots * 0.13 + rng:NextNumber(0.8, 1.6)
+	task.spawn(function()
+		for _ = 1, shots do
+			if not alive[bot.char] or not target.Parent or not canSee(bot.head.Position, bot.char, target) then return end
+			shootOnce(bot, target, dist)
+			task.wait(0.13)
+		end
+	end)
+end
+
+local function gasDamage(bot, dt)
+	local center, radius = workspace:GetAttribute("ZoneCenter"), workspace:GetAttribute("ZoneRadius")
+	if not (center and radius) then return end
+	if (flat(bot.root.Position) - flat(center)).Magnitude > radius then
+		bot.hum:TakeDamage((workspace:GetAttribute("ZoneDPS") or 1) * dt)
+	end
+end
+
+local function think(bot, spots, gen)
+	task.wait(rng:NextNumber(0, THINK)) -- чтобы все боты не думали в один кадр
+	local last = os.clock()
+	while generation == gen and alive[bot.char] do
+		local now = os.clock()
+		gasDamage(bot, now - last)
+		last = now
+
+		local target, dist = findTarget(bot)
+		if target then
+			if target ~= bot.target then bot.shootAt = now + rng:NextNumber(0.6, 1.2) end -- реакция
+			bot.goal = nil
+			fight(bot, target, dist)
+		else
+			bot.align.Enabled = false
+			bot.hum.AutoRotate = true
+			walk(bot, spots)
+		end
+		bot.target = target
+
+		local moving = flat(bot.root.AssemblyLinearVelocity).Magnitude > 1
+		if moving ~= bot.moving then
+			bot.moving = moving
+			if moving then bot.runAnim:Play(0.15) else bot.runAnim:Stop(0.15) end
+		end
+		task.wait(THINK)
+	end
+end
+
+---------------------------------------------------------------- появление
+local function spawnBot(name, squad, pos, spots, gen)
+	local char = getTemplate():Clone()
+	char.Name = "Bot_" .. squad
+	char:SetAttribute("IsBot", true)
+	char:SetAttribute("InMatch", true)
+	char:SetAttribute("Squad", squad)
+	char:SetAttribute("Armor", ARMOR)
+	char:SetAttribute("MaxArmor", ARMOR)
+	paint(char)
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	hum.DisplayName = "БОТ " .. name
+	hum.NameDisplayDistance = 40
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.WalkSpeed = WALK_SPEED
+
+	local att = Instance.new("Attachment")
+	att.Parent = root
+	local align = Instance.new("AlignOrientation")
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = att
+	align.Responsiveness = 30
+	align.MaxTorque = 1e6
+	align.Enabled = false
+	align.Parent = root
+
+	char:PivotTo(CFrame.new(pos + Vector3.new(0, 3, 0)))
+	char.Parent = workspace -- именно сюда: гранаты ищут цели среди детей workspace
+	pcall(function() root:SetNetworkOwner(nil) end)
+
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	loadAnim(animator, ANIMS.idle, Enum.AnimationPriority.Idle):Play()
+	local tool = giveGun(char, hum)
+	if tool then loadAnim(animator, ANIMS.hold, Enum.AnimationPriority.Action):Play() end
+
+	local bot = {
+		char = char, hum = hum, root = root, head = char:FindFirstChild("Head"), squad = squad, tool = tool, align = align,
+		runAnim = loadAnim(animator, ANIMS.run, Enum.AnimationPriority.Movement), moving = false,
+		goal = nil, route = nil, step = 1, planAt = 0, checkAt = os.clock(), checkPos = pos,
+		strafeAt = 0, shootAt = 0, target = nil,
+	}
+	alive[char] = squad
+
+	hum.Died:Connect(function()
+		if not alive[char] then return end
+		alive[char] = nil
+		died:Fire(root.Position, tool and tool.Name or nil)
+		Debris:AddItem(char, 5)
+	end)
+	char.AncestryChanged:Connect(function()
+		if not char:IsDescendantOf(workspace) then alive[char] = nil end -- например, провалился под карту
+	end)
+	task.spawn(think, bot, spots, gen)
+end
+
+-- count ботов, номера отрядов начинаются с firstSquad. Возвращает, сколько реально появилось.
+function Bots.start(count, firstSquad)
+	Bots.clear()
+	local gen = generation
+	if count <= 0 or not getTemplate() or generation ~= gen then return 0 end
+	local spots = workspace.Map.LootSpots:GetChildren()
+	if #spots == 0 then return 0 end
+
+	rng:Shuffle(spots)
+	local places = {}
+	for _, gap in { MIN_SPAWN_GAP, 0 } do -- сначала вразброс, а если не влезли, то как получится
+		for _, spot in spots do
+			if #places >= count then break end
+			local free = table.find(places, spot.Position) == nil
+			for _, p in places do
+				if (p - spot.Position).Magnitude < gap then free = false end
+			end
+			if free then table.insert(places, spot.Position) end
+		end
+	end
+
+	local names = table.clone(NAMES)
+	rng:Shuffle(names)
+	for i, pos in places do
+		spawnBot(names[(i - 1) % #names + 1], firstSquad + i - 1, pos, spots, gen)
+	end
+	return #places
+end
+
+function Bots.clear()
+	generation += 1
+	local old = alive
+	alive = {}
+	for char in old do char:Destroy() end
+end
+
+-- отмечает в squads отряды живых ботов и возвращает, сколько ботов живо
+function Bots.addAlive(squads)
+	local n = 0
+	for _, squad in alive do
+		squads[squad] = true
+		n += 1
+	end
+	return n
+end
+
+return Bots

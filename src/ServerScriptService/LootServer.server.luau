@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 
+local Bots = require(script.Parent:WaitForChild("Bots"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
 local weaponsFolder = SS:WaitForChild("Weapons")
 local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
@@ -311,6 +312,13 @@ for _, player in Players:GetPlayers() do
 	if player.Character then task.spawn(onCharacter, player, player.Character) end
 	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
 end
+
+-- с бота падает его ствол, патроны и иногда пластина
+Bots.Died:Connect(function(pos, weapon)
+	if weapon then spawnLoot("weapon", weapon, pos + Vector3.new(2, -1, 0)) end
+	spawnLoot("ammo", nil, pos + Vector3.new(-2, -1, 0))
+	if rng:NextNumber() < 0.5 then spawnLoot("plate", nil, pos + Vector3.new(0, -1, 2)) end
+end)
 
 ---------------------------------------------------------------- раскладка лута (заново в начале каждого матча)
 local function spawnAll()

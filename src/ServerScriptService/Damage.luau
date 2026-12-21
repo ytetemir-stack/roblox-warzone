@@ -1,5 +1,5 @@
 -- Damage: единая функция урона. Сначала бьёт по броне, потом по хп.
--- attacker (необязательно) — игрок, который нанёс урон: ему засчитывается убийство.
+-- attacker (необязательно) — игрок или модель бота, кто нанёс урон: ему засчитывается убийство.
 -- Возвращает, что произошло, чтобы стрелку можно было показать хитмаркер.
 local Players = game:GetService("Players")
 
@@ -34,10 +34,16 @@ function Damage.apply(hum, amount, attacker)
 		hum:TakeDamage(amount)
 	end
 	char:SetAttribute("LastHit", os.clock())
+	if attacker and attacker:IsA("Player") then
+		char:SetAttribute("LastAttackerId", attacker.UserId) -- бот отвечает тому, кто в него стрелял
+	end
 
 	local killed = hum.Health <= 0
 	if killed and attacker and attacker.Parent and Players:GetPlayerFromCharacter(char) ~= attacker then
 		attacker:SetAttribute("Kills", (attacker:GetAttribute("Kills") or 0) + 1)
+		if char:GetAttribute("IsBot") then
+			attacker:SetAttribute("BotKills", (attacker:GetAttribute("BotKills") or 0) + 1)
+		end
 	end
 
 	local armorAfter = char:GetAttribute("Armor") or 0

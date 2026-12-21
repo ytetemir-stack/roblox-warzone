@@ -2,24 +2,30 @@
 --   В лобби игрок встаёт в круг СОЛО / ДУО / ТРИО — попадает в очередь. Как только в очереди кто-то есть,
 --   идёт отсчёт. После него игроки делятся на отряды (1 / 2 / 3 человека) и летят в самолёте на карту.
 --   Умер в матче — возвращаешься в лобби. Последний живой отряд — победитель.
---   За матч даются кредиты: за участие, за каждое убийство и за победу.
+--   Если живых игроков мало, свободные места занимают боты (модуль Bots). Когда живых игроков не осталось,
+--   матч сразу заканчивается, чтобы лобби не ждало, пока боты перестреляют друг друга.
+--   За матч даются кредиты: за участие, за каждое убийство (за бота меньше) и за победу.
 -- Состояние матча — атрибут Workspace.MatchState: lobby / drop / live / ended
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
+local Bots = require(script.Parent:WaitForChild("Bots"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local lobby = workspace:WaitForChild("Lobby")
 
 local MODES = { Solo = 1, Duo = 2, Trio = 3 }
 local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО" }
-local COUNTDOWN = 15          -- отсчёт до старта, сек
+local COUNTDOWN = 10          -- отсчёт до старта, сек
 local FULL_COUNTDOWN = 5      -- если в очереди набралось много народу — старт быстрее
 local FULL_PLAYERS = 12
 local DROP_TIME = 26          -- сколько летит самолёт
 local END_DELAY = 8           -- экран итогов перед возвратом в лобби
 local MAX_MATCH_TIME = 20 * 60
 local CREDITS_PLAY, CREDITS_KILL, CREDITS_WIN = 50, 100, 500
+local CREDITS_BOT_KILL = 25   -- за бота меньше, чтобы на них не фармили
+local CREDITS_BOT_WIN = 200   -- победа, когда из живых в матче был только твой отряд
+local FILL_SQUADS = 12        -- до скольких отрядов добираем матч ботами
 local PLANE_START = Vector3.new(-700, 380, -230)
 
 workspace:SetAttribute("MatchState", "lobby")
@@ -70,6 +76,7 @@ end
 ---------------------------------------------------------------- матч
 local matchPlayers = {}   -- player -> { squad, alive, placement }
 local startSquads = 0
+local playerSquads = 0    -- сколько из них отрядов живых игроков
 local matchStart = 0
 local matchMode = nil
 local ending = false
@@ -85,12 +92,15 @@ local function countAlive()
 			end
 		end
 	end
-	return n, squads, players
+	local bots = Bots.addAlive(squads) -- каждый бот — отдельный отряд
+	return n + bots, squads, players, bots
 end
 
 local function reward(player, won, placement)
 	local kills = player:GetAttribute("Kills") or 0
-	local credits = CREDITS_PLAY + kills * CREDITS_KILL + (won and CREDITS_WIN or 0)
+	local botKills = math.min(player:GetAttribute("BotKills") or 0, kills)
+	local winCredits = playerSquads > 1 and CREDITS_WIN or CREDITS_BOT_WIN
+	local credits = CREDITS_PLAY + (kills - botKills) * CREDITS_KILL + botKills * CREDITS_BOT_KILL + (won and winCredits or 0)
 	Profiles.addCredits(player, credits)
 	Profiles.addStat(player, "kills", kills)
 	Profiles.addStat(player, "matches", 1)
@@ -139,6 +149,7 @@ local function endMatch(winSquad)
 			p:LoadCharacter()
 		end
 	end
+	Bots.clear()
 	matchPlayers = {}
 	matchMode = nil
 	ending = false
@@ -169,9 +180,12 @@ local function startMatch(mode)
 		p:SetAttribute("Squad", sq)
 		p:SetAttribute("SquadSize", size)
 		p:SetAttribute("Kills", 0)
+		p:SetAttribute("BotKills", 0)
 		p:SetAttribute("DropPending", true)
 		matchPlayers[p] = { squad = sq, alive = true }
 	end
+	playerSquads = squads
+	squads += Bots.start(math.max(0, FILL_SQUADS - squads), squads + 1)
 	startSquads = squads
 	matchStart = os.clock()
 	workspace:SetAttribute("MatchId", id)
@@ -192,11 +206,11 @@ local function startMatch(mode)
 end
 
 local function checkEnd()
-	local n, squads, players = countAlive()
+	local n, squads, players, bots = countAlive()
 	workspace:SetAttribute("SquadsAlive", n)
-	workspace:SetAttribute("PlayersAlive", players)
+	workspace:SetAttribute("PlayersAlive", players + bots)
 	if ending then return end
-	if n == 0 then
+	if players == 0 then
 		task.spawn(endMatch, nil)
 	elseif n == 1 and (startSquads > 1 or workspace:GetAttribute("ZoneState") == "done") then
 		local win = next(squads)
