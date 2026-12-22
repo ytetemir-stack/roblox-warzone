@@ -51,7 +51,9 @@ local EXACT = {
 	["Вставь пластины"] = "Insert armor plates", ["Подбери предметы"] = "Pick up items",
 
 	-- подсказки новичку
-	["Встань в зелёный круг СОЛО, чтобы начать матч"] = "Step into the green SOLO circle to start a match",
+	["Нажми ИГРАТЬ или встань в зелёный круг СОЛО"] = "Tap PLAY or step into the green SOLO circle",
+	["Нажми F или встань в зелёный круг СОЛО, чтобы начать матч"] = "Press F or step into the green SOLO circle to start a match",
+	["ОТМЕНА"] = "CANCEL", ["[F]  ОТМЕНА"] = "[F]  CANCEL",
 	["Ты в газе! Беги к кругу на миникарте"] = "You're in the gas! Run to the circle on the minimap",
 	["Броня пробита: жми БРОНЯ"] = "Armor damaged: tap ARMOR", ["Броня пробита: жми 4, чтобы вставить пластину"] = "Armor damaged: press 4 to insert a plate",
 	["Найди ствол получше и нажми на подсказку, чтобы взять"] = "Find a better gun and tap the prompt to take it", ["Найди ствол получше и возьми его на E"] = "Find a better gun and press E to take it",
@@ -96,6 +98,8 @@ local PATTERNS = {
 	{ "^Дней подряд: (%d+)$", "Day streak: %1" },
 	{ "^Задание «(.+)» готово  ·  %+(%d+)$", "Quest \"%1\" done  ·  +%2" },
 	{ "^НОВЫЙ УРОВЕНЬ: (%d+)  ·  %+(%d+) кредитов$", "LEVEL UP: %1  ·  +%2 credits" },
+	{ "^(.*)ЕЩЁ РАЗ: (.+)$", "%1PLAY AGAIN: %2" },
+	{ "^(.*)ИГРАТЬ: (.+)$", "%1PLAY: %2" },
 	{ "^БОТ (.+)$", "BOT %1" },
 	{ "^(%d+%. )БОТ (.+)$", "%1BOT %2" },
 }

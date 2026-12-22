@@ -296,6 +296,37 @@ matchEvent.OnClientEvent:Connect(function(kind, info)
 	end
 end)
 
+---------------------------------------------------------------- кнопка ИГРАТЬ: очередь без похода к кругу
+local lastMode = "Solo" -- в какой режим играл последним, в тот и зовём снова
+local played = false
+local play = new("TextButton", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(300, 44), Text = "",
+	BackgroundColor3 = Color3.fromRGB(70, 200, 110), Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = Color3.new(1, 1, 1),
+}, gui)
+corner(play, 10)
+local function pressPlay()
+	if not player:GetAttribute("InMatch") then matchEvent:FireServer("play", lastMode) end
+end
+play.Activated:Connect(pressPlay)
+UIS.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.F and not UIS:GetFocusedTextBox() then pressPlay() end
+end)
+player:GetAttributeChangedSignal("InMatch"):Connect(function()
+	if player:GetAttribute("InMatch") then
+		lastMode = workspace:GetAttribute("MatchMode") or lastMode
+		played = true
+	end
+end)
+player:GetAttributeChangedSignal("Queue"):Connect(function()
+	lastMode = player:GetAttribute("Queue") or lastMode
+end)
+local function updatePlay()
+	play.Visible = not player:GetAttribute("InMatch")
+	local queued = player:GetAttribute("Queue") ~= nil
+	play.BackgroundColor3 = queued and Color3.fromRGB(150, 60, 55) or Color3.fromRGB(70, 200, 110)
+	play.Text = (Controls.isTouch() and "" or "[F]  ") .. (queued and "ОТМЕНА" or (played and "ЕЩЁ РАЗ: " or "ИГРАТЬ: ") .. MODE_NAMES[lastMode])
+end
+
 ---------------------------------------------------------------- отряд: список и метки над головами
 local squadFrame = new("Frame", {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -150), Size = UDim2.fromOffset(300, 120),
@@ -372,6 +403,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	panel.Visible = not inMatch
+	updatePlay()
 	credits.Visible = not inMatch
 	hint.Visible = not inMatch
 	creditsLabel.Text = tostring(player:GetAttribute("Credits") or 0) .. "  КРЕДИТОВ"

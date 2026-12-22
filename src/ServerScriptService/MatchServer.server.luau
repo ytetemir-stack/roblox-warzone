@@ -48,6 +48,7 @@ end
 
 local queue = { Solo = {}, Duo = {}, Trio = {}, Rush = {} }
 local countdownMode, countdownEnd = nil, 0
+local quick = {}    -- игрок -> режим: встал в очередь кнопкой ИГРАТЬ, не заходя в круг
 
 local function padOf(player)
 	local char = player.Character
@@ -247,8 +248,19 @@ end
 Players.PlayerAdded:Connect(onPlayer)
 for _, p in Players:GetPlayers() do onPlayer(p) end
 Players.PlayerRemoving:Connect(function(p)
+	quick[p] = nil
 	removeFromQueues(p)
 	if matchPlayers[p] then matchPlayers[p].alive = false end
+end)
+
+-- кнопка ИГРАТЬ / ЕЩЁ РАЗ: ставит в очередь прямо из любого места лобби, повторное нажатие убирает
+matchEvent.OnServerEvent:Connect(function(player, action, mode)
+	if action ~= "play" or player:GetAttribute("InMatch") then return end
+	if quick[player] then
+		quick[player] = nil
+	elseif type(mode) == "string" and MODES[mode] and pads[mode] then
+		quick[player] = mode
+	end
 end)
 
 ---------------------------------------------------------------- таблички над зонами
@@ -304,12 +316,16 @@ while true do
 	-- кто в каком круге
 	for _, p in Players:GetPlayers() do
 		if not p:GetAttribute("InMatch") then
-			local mode = padOf(p)
+			local pad = padOf(p)
+			if pad then quick[p] = nil end -- зашёл в круг ногами: круг главнее
+			local mode = pad or quick[p]
 			if mode ~= p:GetAttribute("Queue") then
 				removeFromQueues(p)
 				if mode then table.insert(queue[mode], p) end
 				p:SetAttribute("Queue", mode)
 			end
+		else
+			quick[p] = nil
 		end
 	end
 
