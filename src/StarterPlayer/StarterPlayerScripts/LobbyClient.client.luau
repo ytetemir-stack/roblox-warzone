@@ -47,7 +47,7 @@ local panelTitle = text(panel, { Position = UDim2.fromOffset(0, 6), Size = UDim2
 local panelStatus = text(panel, { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 34), TextSize = 22, Font = Enum.Font.GothamBlack, TextWrapped = true, Text = "" })
 
 local credits = new("Frame", {
-	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 78), Size = UDim2.fromOffset(210, 40),
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 1, -96), Size = UDim2.fromOffset(210, 40),
 	BackgroundColor3 = BG, BackgroundTransparency = 0.25,
 }, gui)
 corner(credits, 8)

@@ -19,6 +19,8 @@ local MIN_HIT_CHANCE = 0.12
 local SIGHT = 140              -- на каком расстоянии замечает врага
 local ANGRY_SIGHT = 300        -- на каком расстоянии отвечает тому, кто в него стрелял
 local ARMOR = 50               -- одна пластина (у игрока три)
+local BOT_SIGHT = 60           -- на каком расстоянии боты замечают друг друга
+local BOT_VS_BOT = 0.4         -- множитель меткости по другим ботам: иначе они перебьют друг друга без игрока
 local LANDING_GRACE = 4        -- столько секунд после приземления в игрока не стреляют
 local THINK = 0.2              -- как часто бот думает, сек
 local WALK_SPEED = 14
@@ -27,7 +29,8 @@ local MIN_SPAWN_GAP = 60       -- минимум между ботами на с
 local WEAPONS = { "Rifle", "SMG", "Pistol" }
 local NAMES = { "Снежок", "Пельмень", "Валенок", "Сугроб", "Пингвин", "Морж", "Борщ", "Кефир", "Тапок", "Мороз", "Чайник", "Кактус", "Батон", "Хомяк", "Шуруп" }
 local SKINS = { Color3.fromRGB(234, 184, 146), Color3.fromRGB(204, 142, 105), Color3.fromRGB(124, 92, 70), Color3.fromRGB(255, 204, 153) }
-local CLOTHES = { Color3.fromRGB(196, 62, 62), Color3.fromRGB(58, 110, 196), Color3.fromRGB(74, 142, 84), Color3.fromRGB(226, 150, 48), Color3.fromRGB(132, 84, 176), Color3.fromRGB(70, 78, 92) }
+local CLOTHES = { Color3.fromRGB(196, 62, 62), Color3.fromRGB(58, 110, 196), Color3.fromRGB(74, 142, 84), Color3.fromRGB(226, 150, 48), Color3.fromRGB(132, 84, 176), Color3.fromRGB(40, 168, 176) }
+local PANTS = { Color3.fromRGB(52, 60, 84), Color3.fromRGB(92, 72, 58), Color3.fromRGB(70, 78, 92) }
 local ANIMS = { idle = "rbxassetid://507766388", run = "rbxassetid://507767714", hold = "rbxassetid://507768375" }
 
 local rng = Random.new()
@@ -59,12 +62,41 @@ end
 local function paint(char)
 	local skin = SKINS[rng:NextInteger(1, #SKINS)]
 	local shirt = CLOTHES[rng:NextInteger(1, #CLOTHES)]
-	local pants = CLOTHES[rng:NextInteger(1, #CLOTHES)]
+	local pants = PANTS[rng:NextInteger(1, #PANTS)]
 	local bc = char:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
 	bc.HeadColor3 = skin
 	bc.LeftArmColor3, bc.RightArmColor3, bc.TorsoColor3 = shirt, shirt, shirt
 	bc.LeftLegColor3, bc.RightLegColor3 = pants, pants
 	bc.Parent = char
+	return shirt
+end
+
+-- зимняя одежда из простых деталей: шапка с помпоном, шарф и рюкзак, чтобы боты не были голыми манекенами
+local function dress(char, shirt)
+	local accent = shirt
+	while accent == shirt do accent = CLOTHES[rng:NextInteger(1, #CLOTHES)] end
+	local function piece(to, shape, size, offset, color)
+		local p = Instance.new("Part")
+		p.Shape = shape
+		p.Size = size
+		p.Color = color
+		p.Material = Enum.Material.Fabric
+		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+		p.CFrame = to.CFrame * offset
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = to, p
+		w.Parent = p
+		p.Parent = char
+	end
+	local head, torso = char:FindFirstChild("Head"), char:FindFirstChild("UpperTorso")
+	if not (head and torso) then return end
+	local h, t = head.Size, torso.Size
+	local upright = CFrame.Angles(0, 0, math.rad(90)) -- цилиндр стоит вертикально
+	piece(head, Enum.PartType.Cylinder, Vector3.new(h.Y * 0.45, h.X * 1.12, h.X * 1.12), CFrame.new(0, h.Y * 0.38, 0) * upright, accent)
+	piece(head, Enum.PartType.Cylinder, Vector3.new(h.Y * 0.16, h.X * 1.24, h.X * 1.24), CFrame.new(0, h.Y * 0.2, 0) * upright, Color3.fromRGB(240, 242, 246))
+	piece(head, Enum.PartType.Ball, Vector3.one * h.X * 0.42, CFrame.new(0, h.Y * 0.72, 0), Color3.fromRGB(240, 242, 246))
+	piece(torso, Enum.PartType.Cylinder, Vector3.new(0.35, t.Z * 1.25, t.Z * 1.25), CFrame.new(0, t.Y * 0.5, 0) * upright, accent)
+	piece(torso, Enum.PartType.Block, Vector3.new(t.X * 0.7, t.Y * 0.85, t.Z * 0.6), CFrame.new(0, 0, t.Z * 0.75), Color3.fromRGB(92, 72, 58))
 end
 
 local function giveGun(char, hum)
@@ -124,7 +156,7 @@ local function findTarget(bot)
 		if c then consider(c, p.UserId == angryAt and ANGRY_SIGHT or SIGHT) end
 	end
 	for c, squad in alive do
-		if squad ~= bot.squad then consider(c, SIGHT) end
+		if squad ~= bot.squad then consider(c, BOT_SIGHT) end
 	end
 	table.sort(options, function(a, b) return a.dist < b.dist end)
 	for i = 1, math.min(#options, 4) do -- лучи недешёвые, проверяем только ближайших
@@ -158,6 +190,7 @@ local function shootOnce(bot, target, dist)
 	local chance = math.max(MIN_HIT_CHANCE, HIT_CHANCE - dist / 300)
 	local root = target:FindFirstChild("HumanoidRootPart")
 	if root and root.AssemblyLinearVelocity.Magnitude > 18 then chance *= 0.6 end -- по бегущему попасть сложнее
+	if target:GetAttribute("IsBot") then chance *= BOT_VS_BOT end
 
 	local aim = torso.Position
 	if rng:NextNumber() < chance then
@@ -321,7 +354,7 @@ local function spawnBot(name, squad, pos, spots, gen)
 	char:SetAttribute("Squad", squad)
 	char:SetAttribute("Armor", ARMOR)
 	char:SetAttribute("MaxArmor", ARMOR)
-	paint(char)
+	dress(char, paint(char))
 
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	local root = char:FindFirstChild("HumanoidRootPart")
