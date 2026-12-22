@@ -27,7 +27,7 @@ local function check(object)
 	elseif object:IsA("ProximityPrompt") then
 		follow(object, "ActionText")
 		follow(object, "ObjectText")
-	elseif object:IsA("Humanoid") then
+	elseif object:IsA("Humanoid") and string.find(object.DisplayName, "^БОТ ") then -- ники живых игроков не трогаем
 		follow(object, "DisplayName")
 	end
 end
