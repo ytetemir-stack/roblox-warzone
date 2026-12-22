@@ -518,7 +518,7 @@ RunService.RenderStepped:Connect(function(dt)
 	aliveTimer -= dt
 	if aliveTimer <= 0 then
 		aliveTimer = 0.5
-		if player:GetAttribute("InMatch") then
+		if player:GetAttribute("InMatch") and workspace:GetAttribute("MatchMode") ~= "Rush" then -- в «Зарубе» вместо этого таблица лучших
 			local alive = workspace:GetAttribute("PlayersAlive") or 0
 			local squads = workspace:GetAttribute("SquadsAlive") or 0
 			if (player:GetAttribute("SquadSize") or 1) > 1 then

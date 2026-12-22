@@ -143,6 +143,11 @@ workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
 	local s = workspace:GetAttribute("MatchState")
 	if s == "drop" then
 		task.spawn(runZone, workspace:GetAttribute("MatchId"))
+	elseif s == "live" and workspace:GetAttribute("MatchMode") == "Rush" then
+		-- «Заруба»: круг стоит на месте весь бой
+		workspace:SetAttribute("ZoneDPS", 10)
+		workspace:SetAttribute("ZoneState", "hold")
+		setZone(workspace:GetAttribute("RushCenter"), workspace:GetAttribute("RushRadius"))
 	elseif s == "lobby" then
 		idle()
 	end

@@ -35,6 +35,7 @@ local ANIMS = { idle = "rbxassetid://507766388", run = "rbxassetid://507767714",
 
 local rng = Random.new()
 local alive = {}        -- модель бота -> номер отряда
+local roster = {}       -- номер отряда -> { name, char }: все боты матча, и мёртвые тоже (для таблицы «Зарубы»)
 local generation = 0    -- растёт с каждым матчем: старые боты по нему понимают, что пора остановиться
 local landedAt = setmetatable({}, { __mode = "k" }) -- персонаж игрока -> когда приземлился
 
@@ -346,7 +347,7 @@ local function think(bot, spots, gen)
 end
 
 ---------------------------------------------------------------- появление
-local function spawnBot(name, squad, pos, spots, gen)
+local function spawnBot(name, squad, pos, spots, gen, options)
 	local char = getTemplate():Clone()
 	char.Name = "Bot_" .. squad
 	char:SetAttribute("IsBot", true)
@@ -389,12 +390,23 @@ local function spawnBot(name, squad, pos, spots, gen)
 		strafeAt = 0, shootAt = 0, target = nil,
 	}
 	alive[char] = squad
+	local before = roster[squad]
+	if before then char:SetAttribute("Kills", before.char:GetAttribute("Kills")) end -- вернулся после смерти: счёт сохраняется
+	roster[squad] = { name = name, char = char }
 
 	hum.Died:Connect(function()
 		if not alive[char] then return end
 		alive[char] = nil
 		died:Fire(root.Position, tool and tool.Name or nil)
 		Debris:AddItem(char, 5)
+		if not options.respawn then return end
+		task.wait(options.respawn)
+		if generation ~= gen then return end
+		local count = 0
+		for _ in alive do count += 1 end
+		if count < options.wanted() then
+			spawnBot(name, squad, spots[rng:NextInteger(1, #spots)].Position, spots, gen, options)
+		end
 	end)
 	char.AncestryChanged:Connect(function()
 		if not char:IsDescendantOf(workspace) then alive[char] = nil end -- например, провалился под карту
@@ -403,11 +415,14 @@ local function spawnBot(name, squad, pos, spots, gen)
 end
 
 -- count ботов, номера отрядов начинаются с firstSquad. Возвращает, сколько реально появилось.
-function Bots.start(count, firstSquad)
+-- options (необязательно): spots — где появляться и ходить, respawn — через сколько секунд возвращаться после смерти,
+-- wanted() — сколько ботов сейчас нужно (лишние не возвращаются).
+function Bots.start(count, firstSquad, options)
+	options = options or {}
 	Bots.clear()
 	local gen = generation
 	if count <= 0 or not getTemplate() or generation ~= gen then return 0 end
-	local spots = workspace.Map.LootSpots:GetChildren()
+	local spots = options.spots and table.clone(options.spots) or workspace.Map.LootSpots:GetChildren()
 	if #spots == 0 then return 0 end
 
 	rng:Shuffle(spots)
@@ -426,7 +441,7 @@ function Bots.start(count, firstSquad)
 	local names = table.clone(NAMES)
 	rng:Shuffle(names)
 	for i, pos in places do
-		spawnBot(names[(i - 1) % #names + 1], firstSquad + i - 1, pos, spots, gen)
+		spawnBot(names[(i - 1) % #names + 1], firstSquad + i - 1, pos, spots, gen, options)
 	end
 	return #places
 end
@@ -435,6 +450,7 @@ function Bots.clear()
 	generation += 1
 	local old = alive
 	alive = {}
+	roster = {}
 	for char in old do char:Destroy() end
 end
 
@@ -446,6 +462,21 @@ function Bots.addAlive(squads)
 		n += 1
 	end
 	return n
+end
+
+function Bots.positions()
+	local list = {}
+	for char in alive do table.insert(list, char:GetPivot().Position) end
+	return list
+end
+
+-- { name, kills } по каждому боту матча
+function Bots.scores()
+	local list = {}
+	for _, b in roster do
+		table.insert(list, { name = "БОТ " .. b.name, kills = b.char:GetAttribute("Kills") or 0 })
+	end
+	return list
 end
 
 return Bots

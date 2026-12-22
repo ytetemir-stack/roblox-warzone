@@ -13,8 +13,8 @@ local matchEvent = RS:WaitForChild("MatchEvent")
 local shopRequest = RS:WaitForChild("ShopRequest")
 local lobby = workspace:WaitForChild("Lobby")
 
-local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО" }
-local MODE_COLORS = { Solo = Color3.fromRGB(70, 230, 130), Duo = Color3.fromRGB(70, 165, 255), Trio = Color3.fromRGB(190, 95, 255) }
+local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО", Rush = "ЗАРУБА" }
+local MODE_COLORS = { Solo = Color3.fromRGB(70, 230, 130), Duo = Color3.fromRGB(70, 165, 255), Trio = Color3.fromRGB(190, 95, 255), Rush = Color3.fromRGB(255, 120, 60) }
 local GOLD = Color3.fromRGB(255, 200, 80)
 local BG = Color3.fromRGB(14, 16, 20)
 
@@ -275,7 +275,13 @@ end
 
 matchEvent.OnClientEvent:Connect(function(kind, info)
 	info = info or {}
-	if kind == "start" then
+	if kind == "start" and info.rush then
+		showBanner("ЗАРУБА", MODE_COLORS.Rush, "КАЖДЫЙ САМ ЗА СЕБЯ", "Умер: через 3 секунды снова в бою", "Больше всех убийств за 5 минут — победа", 4)
+	elseif kind == "result" and info.rush then
+		local prize = (info.credits or 0) > 0 and "+" .. info.credits .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА" or "Награда даётся от минуты в бою"
+		showBanner(info.won and "ПОБЕДА!" or "ЗАРУБА ОКОНЧЕНА", info.won and GOLD or MODE_COLORS.Rush,
+			"МЕСТО #" .. (info.placement or 1) .. " из " .. (info.squads or 1), "Убийств: " .. (info.kills or 0), prize, 7)
+	elseif kind == "start" then
 		showBanner("МАТЧ НАЧИНАЕТСЯ", GOLD, info.mode or "", "Отрядов в матче: " .. tostring(info.squads or 1),
 			Controls.isTouch() and "Жми ПРЫГНУТЬ, когда выбрал место" or "ПРОБЕЛ — прыгнуть из самолёта", 5)
 	elseif kind == "result" then
@@ -377,7 +383,10 @@ RunService.RenderStepped:Connect(function(dt)
 		local ce = workspace:GetAttribute("CountdownEnd")
 		local now = workspace:GetServerTimeNow()
 		local status
-		if state ~= "lobby" then
+		if state == "live" and workspace:GetAttribute("MatchMode") == "Rush" then
+			status = "Идёт ЗАРУБА: встань в её круг и сразу в бой"
+			panelStatus.TextColor3 = MODE_COLORS.Rush
+		elseif state ~= "lobby" then
 			status = string.format("Идёт матч %s · отрядов в живых: %d", MODE_NAMES[workspace:GetAttribute("MatchMode") or ""] or "", workspace:GetAttribute("SquadsAlive") or 0)
 			if myQ then status ..= "  ·  ты в очереди " .. MODE_NAMES[myQ] end
 			panelStatus.TextColor3 = Color3.fromRGB(220, 225, 235)
@@ -391,7 +400,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 			panelStatus.TextColor3 = MODE_COLORS[myQ]
 		else
-			status = "Встань в круг СОЛО, ДУО или ТРИО"
+			status = "Встань в круг: СОЛО, ДУО, ТРИО или ЗАРУБА"
 			panelStatus.TextColor3 = Color3.new(1, 1, 1)
 		end
 		panelStatus.Text = status

@@ -245,6 +245,9 @@ RunService.RenderStepped:Connect(function()
 		zoneLabel.Text = string.format("ЗОНА %d  ·  СУЖЕНИЕ ЧЕРЕЗ <font color=\"#ffd746\">%s</font>", phase, fmt(left))
 	elseif state == "shrink" then
 		zoneLabel.Text = string.format("<font color=\"#ff8c32\">ЗОНА СУЖАЕТСЯ  %s</font>", fmt(left))
+	elseif state == "hold" then
+		local rushLeft = (workspace:GetAttribute("RushEnd") or 0) - workspace:GetServerTimeNow()
+		zoneLabel.Text = string.format("ЗАРУБА  ·  ДО КОНЦА <font color=\"#ffd746\">%s</font>", fmt(rushLeft))
 	elseif state == "done" then
 		zoneLabel.Text = "ЗОНА ЗАКРЫЛАСЬ"
 	else

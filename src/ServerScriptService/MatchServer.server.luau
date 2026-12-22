@@ -5,6 +5,7 @@
 --   Если живых игроков мало, свободные места занимают боты (модуль Bots). Когда живых игроков не осталось,
 --   матч сразу заканчивается, чтобы лобби не ждало, пока боты перестреляют друг друга.
 --   За матч даются кредиты: за участие, за каждое убийство (за бота меньше) и за победу.
+-- Круг ЗАРУБА запускает быстрый режим с возрождением (модуль Rush), туда пускают и посреди игры.
 -- Состояние матча — атрибут Workspace.MatchState: lobby / drop / live / ended
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -12,11 +13,12 @@ local RS = game:GetService("ReplicatedStorage")
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Rush = require(script.Parent:WaitForChild("Rush"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local lobby = workspace:WaitForChild("Lobby")
 
-local MODES = { Solo = 1, Duo = 2, Trio = 3 }
-local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО" }
+local MODES = { Solo = 1, Duo = 2, Trio = 3, Rush = 1 }
+local MODE_NAMES = { Solo = "СОЛО", Duo = "ДУО", Trio = "ТРИО", Rush = "ЗАРУБА" }
 local COUNTDOWN = 10          -- отсчёт до старта, сек
 local FULL_COUNTDOWN = 5      -- если в очереди набралось много народу — старт быстрее
 local FULL_PLAYERS = 12
@@ -44,7 +46,7 @@ for _, m in lobby:WaitForChild("Pads"):GetChildren() do
 	end
 end
 
-local queue = { Solo = {}, Duo = {}, Trio = {} }
+local queue = { Solo = {}, Duo = {}, Trio = {}, Rush = {} }
 local countdownMode, countdownEnd = nil, 0
 
 local function padOf(player)
@@ -169,6 +171,10 @@ local function startMatch(mode)
 	end
 	queue[mode] = {}
 	if #list == 0 then return end
+	if mode == "Rush" then
+		Rush.start(list)
+		return
+	end
 
 	local id = (workspace:GetAttribute("MatchId") or 0) + 1
 	matchPlayers = {}
@@ -248,10 +254,13 @@ end)
 ---------------------------------------------------------------- таблички над зонами
 local function updatePads()
 	local state = workspace:GetAttribute("MatchState")
+	local rushing = state == "live" and workspace:GetAttribute("MatchMode") == "Rush"
 	for mode, pad in pads do
 		local n = #queue[mode]
 		local status
-		if state ~= "lobby" then
+		if mode == "Rush" and rushing then
+			status = "ИДЁТ БОЙ — ЗАХОДИ"
+		elseif state ~= "lobby" then
 			status = "ИДЁТ МАТЧ — ЖДИТЕ"
 		elseif countdownMode == mode then
 			status = "СТАРТ ЧЕРЕЗ " .. math.max(0, math.ceil(countdownEnd - os.clock()))
@@ -324,6 +333,14 @@ while true do
 				setCountdown(nil)
 				startMatch(mode)
 			end
+		end
+	elseif workspace:GetAttribute("MatchMode") == "Rush" then
+		if state == "live" then
+			for _, p in table.clone(queue.Rush) do
+				removeFromQueues(p)
+				Rush.join(p)
+			end
+			Rush.step()
 		end
 	elseif state == "drop" or state == "live" then
 		checkEnd()

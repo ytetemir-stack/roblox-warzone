@@ -64,6 +64,7 @@ local function itemName(kind, id)
 end
 
 local pickup -- объявлена ниже
+local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
 ---------------------------------------------------------------- предмет на земле
 local function spawnLoot(kind, id, pos)
@@ -285,6 +286,11 @@ pickupEvent.OnServerEvent:Connect(function(player, m)
 end)
 
 ---------------------------------------------------------------- выпадение лута при смерти
+local function dropLoot(kind, id, pos)
+	local m = spawnLoot(kind, id, pos)
+	if workspace:GetAttribute("MatchMode") == "Rush" then game:GetService("Debris"):AddItem(m, RUSH_LOOT_TIME) end
+end
+
 local function onCharacter(player, char)
 	local hum = char:WaitForChild("Humanoid")
 	hum.Died:Connect(function()
@@ -300,11 +306,11 @@ local function onCharacter(player, char)
 			return center + Vector3.new(math.cos(a) * 3, -1, math.sin(a) * 3)
 		end
 		for _, t in weaponTools(player) do
-			spawnLoot("weapon", t.Name, dropPos())
+			dropLoot("weapon", t.Name, dropPos())
 		end
-		spawnLoot("ammo", nil, dropPos())
+		dropLoot("ammo", nil, dropPos())
 		for _ = 1, math.min(char:GetAttribute("Plates") or 0, 3) do
-			spawnLoot("plate", nil, dropPos())
+			dropLoot("plate", nil, dropPos())
 		end
 	end)
 end
@@ -319,9 +325,9 @@ end
 
 -- с бота падает его ствол, патроны и иногда пластина
 Bots.Died:Connect(function(pos, weapon)
-	if weapon then spawnLoot("weapon", weapon, pos + Vector3.new(2, -1, 0)) end
-	spawnLoot("ammo", nil, pos + Vector3.new(-2, -1, 0))
-	if rng:NextNumber() < 0.5 then spawnLoot("plate", nil, pos + Vector3.new(0, -1, 2)) end
+	if weapon then dropLoot("weapon", weapon, pos + Vector3.new(2, -1, 0)) end
+	dropLoot("ammo", nil, pos + Vector3.new(-2, -1, 0))
+	if rng:NextNumber() < 0.5 then dropLoot("plate", nil, pos + Vector3.new(0, -1, 2)) end
 end)
 
 ---------------------------------------------------------------- раскладка лута (заново в начале каждого матча)
@@ -340,7 +346,8 @@ local function spawnAll()
 end
 spawnAll()
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
-	if workspace:GetAttribute("MatchState") == "drop" then
+	local state = workspace:GetAttribute("MatchState")
+	if state == "drop" or (state == "live" and workspace:GetAttribute("MatchMode") == "Rush") then
 		spawnAll()
 	end
 end)
