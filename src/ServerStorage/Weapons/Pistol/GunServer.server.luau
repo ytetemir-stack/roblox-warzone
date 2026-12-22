@@ -27,6 +27,7 @@ local function muzzlePos()
 end
 
 local lastShot = {}
+local fired = {} -- сколько пуль ушло с последней перезарядки
 local rng = Random.new()
 
 local function drawTracer(from, to)
@@ -60,6 +61,11 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 
 	local now = os.clock()
 	if lastShot[player] and now - lastShot[player] < (60 / cfg("RPM", 600)) * 0.8 then return end
+	-- патроны считает клиент; здесь проверяем только, что без перезарядки не ушло больше магазина.
+	-- Пауза почти в длину перезарядки значит, что она могла быть
+	if not lastShot[player] or now - lastShot[player] >= cfg("ReloadTime", 2) * 0.85 then fired[player] = 0 end
+	if fired[player] >= cfg("MagSize", 30) then return end
+	fired[player] += 1
 	lastShot[player] = now
 
 	local offset = target - origin
@@ -111,4 +117,5 @@ end)
 
 Players.PlayerRemoving:Connect(function(p)
 	lastShot[p] = nil
+	fired[p] = nil
 end)

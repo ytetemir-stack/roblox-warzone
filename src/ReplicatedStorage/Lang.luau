@@ -37,7 +37,7 @@ local EXACT = {
 	["АВТОМАТ"] = "RIFLE", ["ПП"] = "SMG", ["ВИНТОВКА"] = "DMR", ["ВИНТОВКУ"] = "DMR", ["ПИСТОЛЕТ"] = "PISTOL", ["ДРОБОВИК"] = "SHOTGUN", ["СНАЙПЕРКА"] = "SNIPER", ["ПУЛЕМЁТ"] = "LMG",
 	["ПАТРОНЫ"] = "AMMO", ["БРОНЕПЛАСТИНА"] = "ARMOR PLATE", ["ГРАНАТА"] = "GRENADE", ["Подобрать"] = "Pick up",
 	["ВСТАВКА ПЛАСТИНЫ"] = "INSERTING PLATE", ['<font size="26">ПЕРЕЗАРЯДКА</font>'] = '<font size="26">RELOADING</font>',
-	["БРОНЯ СЛОМАНА"] = "ARMOR BROKEN", ["УБИТ"] = "KILLED", ["ЗОНА ЗАКРЫЛАСЬ"] = "ZONE CLOSED",
+	["БРОНЯ СЛОМАНА"] = "ARMOR BROKEN", ["УБИТ"] = "KILLED", ["ДВОЙНОЕ УБИЙСТВО"] = "DOUBLE KILL", ["ТРОЙНОЕ УБИЙСТВО"] = "TRIPLE KILL", ["ЧЕТВЕРНОЕ УБИЙСТВО"] = "QUAD KILL", ["МЯСОРУБКА"] = "RAMPAGE", ["ЗОНА ЗАКРЫЛАСЬ"] = "ZONE CLOSED",
 	["[ПРОБЕЛ] ПАРАШЮТ"] = "[SPACE] PARACHUTE", ["[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ"] = "[SPACE] OPEN PARACHUTE",
 	["[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ"] = "[SPACE] JUMP   •   MOUSE: LOOK AROUND",
 
@@ -100,6 +100,7 @@ local PATTERNS = {
 	{ "^НОВЫЙ УРОВЕНЬ: (%d+)  ·  %+(%d+) кредитов$", "LEVEL UP: %1  ·  +%2 credits" },
 	{ "^(.*)ЕЩЁ РАЗ: (.+)$", "%1PLAY AGAIN: %2" },
 	{ "^(.*)ИГРАТЬ: (.+)$", "%1PLAY: %2" },
+	{ "^(.+)  (<font[^>]*>►</font>)  (.+)$", "%1  %2  %3" },
 	{ "^БОТ (.+)$", "BOT %1" },
 	{ "^(%d+%. )БОТ (.+)$", "%1BOT %2" },
 }
@@ -120,7 +121,8 @@ function Lang.english(text)
 		if caught[1] then
 			return (string.gsub(p[2], "%%(%d)", function(i)
 				local part = caught[tonumber(i)]
-				return EXACT[part] or part
+				local bot = string.match(part, "^БОТ (.+)$")
+				return bot and "BOT " .. (EXACT[bot] or bot) or EXACT[part] or part
 			end))
 		end
 	end

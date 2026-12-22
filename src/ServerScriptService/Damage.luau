@@ -2,6 +2,18 @@
 -- attacker (необязательно) — игрок или модель бота, кто нанёс урон: ему засчитывается убийство.
 -- Возвращает, что произошло, чтобы стрелку можно было показать хитмаркер.
 local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+
+local killFeed = Instance.new("RemoteEvent") -- всем: кто кого убил (лента справа)
+killFeed.Name = "KillFeed"
+killFeed.Parent = RS
+
+local function nameOf(char)
+	local player = Players:GetPlayerFromCharacter(char)
+	if player then return player.DisplayName, player.UserId end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return hum and hum.DisplayName or char.Name, nil
+end
 
 local Damage = {}
 
@@ -41,6 +53,14 @@ function Damage.apply(hum, amount, attacker)
 	local killed = hum.Health <= 0
 	if killed and attacker and attacker.Parent and Players:GetPlayerFromCharacter(char) ~= attacker then
 		attacker:SetAttribute("Kills", (attacker:GetAttribute("Kills") or 0) + 1)
+		if victim or char:GetAttribute("IsBot") then -- манекены из тира в ленту не попадают
+			local killer = attacker:IsA("Player") and attacker.Character or attacker
+			if killer then
+				local killerName, killerId = nameOf(killer)
+				local victimName, victimId = nameOf(char)
+				killFeed:FireAllClients({ killer = killerName, killerId = killerId, victim = victimName, victimId = victimId })
+			end
+		end
 		if char:GetAttribute("IsBot") then
 			attacker:SetAttribute("BotKills", (attacker:GetAttribute("BotKills") or 0) + 1)
 		end

@@ -74,6 +74,26 @@ local pickup -- объявлена ниже
 local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
 ---------------------------------------------------------------- предмет на земле
+local LOOT_MODELS = { ammo = "Ammo", plate = "Plate", grenade = "Grenade" } -- имена в ReplicatedStorage.LootModels
+
+-- кладёт на землю модель предмета (только вид, без столкновений)
+local function addLook(model, cf, parent)
+	local look = model:Clone()
+	look.Name = "Look"
+	local ret = look:FindFirstChild("Reticle")
+	if ret then ret:Destroy() end
+	for _, p in look:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CastShadow = true
+		end
+	end
+	look:PivotTo(cf)
+	look.Parent = parent
+end
+
 local function spawnLoot(kind, id, pos)
 	local color = COLORS[kind]
 	local m = Instance.new("Model")
@@ -95,22 +115,7 @@ local function spawnLoot(kind, id, pos)
 		item.Size = Vector3.new(0.8, 0.8, len)
 		item.Transparency = 1
 		item.CFrame = CFrame.new(pos + Vector3.new(0, -1.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
-		if model then
-			local look = model:Clone()
-			look.Name = "Look"
-			local ret = look:FindFirstChild("Reticle")
-			if ret then ret:Destroy() end
-			for _, p in look:GetDescendants() do
-				if p:IsA("BasePart") then
-					p.Anchored = true
-					p.CanCollide = false
-					p.CanQuery = false
-					p.CastShadow = true
-				end
-			end
-			look:PivotTo(item.CFrame * CFrame.Angles(0, 0, math.rad(90)))
-			look.Parent = m
-		end
+		if model then addLook(model, item.CFrame * CFrame.Angles(0, 0, math.rad(90)), m) end
 	elseif kind == "ammo" then
 		item.Size = Vector3.new(1.4, 0.9, 1.8)
 		item.Color = Color3.fromRGB(90, 95, 60)
@@ -124,6 +129,13 @@ local function spawnLoot(kind, id, pos)
 		item.Size = Vector3.new(0.9, 0.9, 0.9)
 		item.Color = Color3.fromRGB(60, 75, 45)
 		item.CFrame = CFrame.new(pos + Vector3.new(0, -1, 0))
+	end
+	-- если для предмета есть модель, простую деталь прячем под ней
+	local folder = RS:FindFirstChild("LootModels")
+	local lootModel = folder and LOOT_MODELS[kind] and folder:FindFirstChild(LOOT_MODELS[kind])
+	if lootModel then
+		item.Transparency = 1
+		addLook(lootModel, item.CFrame, m)
 	end
 	item.Parent = m
 
