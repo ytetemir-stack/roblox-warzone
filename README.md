@@ -28,7 +28,7 @@
 | `src/StarterPlayer/StarterCharacterScripts` | Скрипты персонажа: движение, HUD, миникарта, оружие у камеры, перелезание, падение, высадка |
 | `src/StarterPlayer/StarterPlayerScripts` | Скрипты игрока: интерфейс лобби, хитмаркеры, снегопад, звуки выстрелов, подбор лута |
 | `src/StarterPack/Pistol`, `src/ServerStorage/Weapons` | Скрипты оружия (стрельба на клиенте, проверка попаданий на сервере) |
-| `src/ServerStorage` | Генераторы карты и рельефа (`MapBuilder`, `WinterBuilder`, `TerrainGen`), запускаются только в редакторе |
+| `src/ServerStorage` | Генераторы карты и рельефа (`MapBuilder`, `WinterBuilder`, `TerrainGen`) и моделей оружия (`GunBuilder`), запускаются только в редакторе |
 
 Окончания файлов: `.server.luau` — серверный Script, `.client.luau` — LocalScript, `.luau` — ModuleScript.
 

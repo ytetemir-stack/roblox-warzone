@@ -26,6 +26,9 @@ local LOOT_TABLE = {
 	{ kind = "weapon", id = "SMG", weight = 10 },
 	{ kind = "weapon", id = "DMR", weight = 5 },
 	{ kind = "weapon", id = "Pistol", weight = 5 },
+	{ kind = "weapon", id = "Shotgun", weight = 7 },
+	{ kind = "weapon", id = "LMG", weight = 4 },
+	{ kind = "weapon", id = "Sniper", weight = 3 },
 	{ kind = "ammo", weight = 26 },
 	{ kind = "plate", weight = 26 },
 	{ kind = "grenade", weight = 12 },
@@ -43,6 +46,10 @@ lootFolder.Name = "Loot"
 lootFolder.Parent = workspace
 
 local rng = Random.new()
+for i = #LOOT_TABLE, 1, -1 do -- ствола нет в ServerStorage.Weapons: не выпадает
+	local id = LOOT_TABLE[i].id
+	if id and not weaponsFolder:FindFirstChild(id) then table.remove(LOOT_TABLE, i) end
+end
 local totalWeight = 0
 for _, e in LOOT_TABLE do totalWeight += e.weight end
 

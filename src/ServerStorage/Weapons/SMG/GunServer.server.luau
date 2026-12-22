@@ -1,5 +1,6 @@
 -- GunServer: проверка попадания и урон (на сервере, читерам не подделать).
 -- Настройки — атрибуты оружия: Damage, HeadshotMult, RPM, Range.
+-- Дробовик: Pellets — сколько дробин в выстреле (Damage считается за каждую), PelletSpread — разлёт в градусах.
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local RS = game:GetService("ReplicatedStorage")
@@ -26,6 +27,7 @@ local function muzzlePos()
 end
 
 local lastShot = {}
+local rng = Random.new()
 
 local function drawTracer(from, to)
 	local dist = (to - from).Magnitude
@@ -62,17 +64,24 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 
 	local offset = target - origin
 	if offset.Magnitude < 0.01 then return end
-	local direction = offset.Unit * cfg("Range", 500)
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { char }
-
-	local result = workspace:Raycast(origin, direction, params)
-	local hitPos = result and result.Position or (origin + direction)
-
-	if result then
-		local model = result.Instance:FindFirstAncestorOfClass("Model")
+	local muzzle = muzzlePos()
+	local pellets = cfg("Pellets", 1)
+	local hits = {} -- в кого попали: дробь по одному человеку складывается в один хитмаркер
+	for _ = 1, pellets do
+		local aim = CFrame.lookAt(Vector3.zero, offset)
+		if pellets > 1 then
+			local r = math.rad(cfg("PelletSpread", 4)) * math.sqrt(rng:NextNumber())
+			local a = rng:NextNumber(0, 2 * math.pi)
+			aim *= CFrame.Angles(math.cos(a) * r, math.sin(a) * r, 0)
+		end
+		local direction = aim.LookVector * cfg("Range", 500)
+		local result = workspace:Raycast(origin, direction, params)
+		local hitPos = result and result.Position or (origin + direction)
+		local model = result and result.Instance:FindFirstAncestorOfClass("Model")
 		local victim = model and model:FindFirstChildOfClass("Humanoid")
 		if victim and victim.Health > 0 then
 			local isHead = result.Instance.Name == "Head"
@@ -82,13 +91,20 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 			if info then
 				info.head = isHead
 				info.pos = hitPos
-				hitEvent:FireClient(player, info)
+				local before = hits[victim]
+				if before then
+					info.armorDamage += before.armorDamage
+					info.healthDamage += before.healthDamage
+					info.head = isHead or before.head
+					info.broke = info.broke or before.broke
+				end
+				hits[victim] = info
 			end
 		end
+		drawTracer(muzzle, hitPos)
 	end
+	for _, info in hits do hitEvent:FireClient(player, info) end
 
-	local muzzle = muzzlePos()
-	drawTracer(muzzle, hitPos)
 	-- звук и вспышка для остальных игроков
 	shotFX:FireAllClients(player, muzzle, cfg("ShotSound", ""), cfg("SoundSpeed", 1))
 end)
