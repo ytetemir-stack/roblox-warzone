@@ -3,9 +3,12 @@
 -- иначе данные живут до конца теста.
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 
 local STORE_NAME = "WZ_Profiles_v1"
 local START_CREDITS = 500
+local AUTOSAVE = 120        -- как часто сохраняем всех, сек: если сервер упадёт, пропадёт немного
+local LOAD_TRIES = 3
 
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE_NAME) end)
@@ -49,7 +52,13 @@ local function load(player)
 
 	local d = defaults()
 	if store then
-		local ok, saved = pcall(function() return store:GetAsync(key(player)) end)
+		-- не прочиталось с трёх раз: играет с чистым профилем, но поверх старого он не запишется
+		local ok, saved
+		for try = 1, LOAD_TRIES do
+			ok, saved = pcall(function() return store:GetAsync(key(player)) end)
+			if ok or RunService:IsStudio() then break end
+			task.wait(try)
+		end
 		if ok and type(saved) == "table" then
 			for k, v in saved do d[k] = v end
 			loaded[player] = true
@@ -121,7 +130,22 @@ Players.PlayerRemoving:Connect(function(p)
 	loaded[p] = nil
 end)
 game:BindToClose(function()
-	for _, p in Players:GetPlayers() do Profiles.save(p) end
+	-- все сразу: на закрытие сервера даётся 30 секунд
+	local left = 0
+	for _, p in Players:GetPlayers() do
+		left += 1
+		task.spawn(function()
+			Profiles.save(p)
+			left -= 1
+		end)
+	end
+	while left > 0 do task.wait() end
+end)
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE)
+		for _, p in Players:GetPlayers() do task.spawn(Profiles.save, p) end
+	end
 end)
 
 return Profiles

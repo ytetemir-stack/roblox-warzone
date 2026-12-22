@@ -145,7 +145,7 @@ local function spawnLoot(kind, id, pos)
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(160, 20)
 	bb.StudsOffset = Vector3.new(0, 1.8, 0)
-	bb.MaxDistance = 40
+	bb.MaxDistance = kind == "weapon" and 40 or 14 -- издалека подписан только ствол, иначе надписи налезают друг на друга
 	bb.LightInfluence = 0
 	bb.Parent = item
 	local label = Instance.new("TextLabel")
@@ -303,7 +303,7 @@ local function onCharacter(player, char)
 		local function dropPos()
 			i += 1
 			local a = i * 1.3
-			return center + Vector3.new(math.cos(a) * 3, -1, math.sin(a) * 3)
+			return center + Vector3.new(math.cos(a) * 4, -1, math.sin(a) * 4)
 		end
 		for _, t in weaponTools(player) do
 			dropLoot("weapon", t.Name, dropPos())

@@ -126,9 +126,9 @@ task.spawn(function()
 	if ok then avatar.Image = img end
 end)
 
-label(card, {
-	Position = UDim2.fromOffset(72, 5),
-	Size = UDim2.fromOffset(18, 20),
+local levelLabel = label(card, {
+	Position = UDim2.fromOffset(68, 5),
+	Size = UDim2.fromOffset(24, 20),
 	Text = "1",
 	TextColor3 = GOLD,
 	Font = FONT_NUM,
@@ -294,7 +294,7 @@ for deg = -180, 540, 15 do
 		Font = name and FONT or FONT_NUM,
 	})
 end
-frame(gui, { -- метка центра
+local compassMark = frame(gui, { -- метка центра
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
 	Size = UDim2.fromOffset(2, 10),
@@ -426,7 +426,6 @@ if Controls.isTouch() then
 	scale.Parent = card
 	scale:Clone().Parent = wp
 	card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8)
-	equip.Visible = false -- число пластин и так видно по броне, а вставляет их кнопка БРОНЯ
 	insertBox.Position = UDim2.new(0.5, 0, 1, -70)
 	wp.AnchorPoint, wp.Position = Vector2.new(1, 0), UDim2.new(1, -24, 0, 66)
 end
@@ -447,7 +446,24 @@ local lastArmor = char:GetAttribute("Armor") or 0
 local insertStart = nil
 local aliveTimer = 0
 
+-- в лобби боевые приборы не нужны: остаются только патроны и оружие, и то в тире
+local shownInMatch = nil
+local function showCombat(inMatch)
+	wp.Visible = armsAllowed()
+	grenadeSlot.box.Visible = inMatch
+	if inMatch == shownInMatch then return end
+	shownInMatch = inMatch
+	for _, part in { card, compass, compassMark, headingBox, killsLabel, aliveLabel } do part.Visible = inMatch end
+	-- на телефоне число пластин и так видно по броне, а вставляет их кнопка БРОНЯ
+	equip.Visible = inMatch and not Controls.isTouch()
+	-- стандартный список игроков в матче закрывает счётчик убийств
+	pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not inMatch) end)
+end
+
 RunService.RenderStepped:Connect(function(dt)
+	showCombat(player:GetAttribute("InMatch") == true)
+	levelLabel.Text = tostring(player:GetAttribute("Level") or 1)
+
 	-- броня / хп / стамина
 	local armor = char:GetAttribute("Armor") or 0
 	for i, fill in armorFills do
