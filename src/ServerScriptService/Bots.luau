@@ -400,13 +400,15 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 		died:Fire(root.Position, tool and tool.Name or nil)
 		Debris:AddItem(char, 5)
 		if not options.respawn then return end
-		task.wait(options.respawn)
-		if generation ~= gen then return end
-		local count = 0
-		for _ in alive do count += 1 end
-		if count < options.wanted() then
-			spawnBot(name, squad, spots[rng:NextInteger(1, #spots)].Position, spots, gen, options)
+		-- место может быть занято живым игроком: тогда ждём, пока освободится
+		while true do
+			task.wait(options.respawn)
+			if generation ~= gen then return end
+			local count = 0
+			for _ in alive do count += 1 end
+			if count < options.wanted() then break end
 		end
+		spawnBot(name, squad, spots[rng:NextInteger(1, #spots)].Position, spots, gen, options)
 	end)
 	char.AncestryChanged:Connect(function()
 		if not char:IsDescendantOf(workspace) then alive[char] = nil end -- например, провалился под карту
