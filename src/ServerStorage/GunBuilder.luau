@@ -5,6 +5,7 @@
 --   cyl  — цвет, x начала, x конца, высота, радиус, радиус на конце, скругление, сдвиг вбок
 --   ball — цвет, радиус, x, y;  ring — цвет, радиус, толщина, x, y, стоит ли вдоль ствола (1) или лежит (0)
 --   body — цвет, высота, сдвиг вбок, профиль { x, радиус, x, радиус, ... }
+--   turn — цвет, профиль { y, радиус, ... }, число волн по краю, глубина волн, свисание (ёлки)
 --   roll = угол, around = высота: повернуть форму вокруг продольной оси на этой высоте (так выгнут купол парашюта)
 local GunBuilder = {}
 
@@ -446,7 +447,30 @@ local function ring(mesh, major, minor, x, y, upright)
 	end
 end
 
+-- тело вращения вокруг вертикали; profile — { y, радиус, y, радиус, ... }, waves и depth делают край волнистым,
+-- drop опускает волны вниз (снег свисает языками)
+local function turn(mesh, profile, waves, depth, drop)
+	local rings = {}
+	for i = 1, #profile, 2 do
+		local ring = {}
+		for k = 1, SIDES do
+			local a = k / SIDES * 2 * math.pi
+			local wave = math.cos(a * waves) * profile[i + 1]
+			local r = profile[i + 1] + wave * depth
+			ring[k] = add(mesh, math.cos(a) * r, math.sin(a) * r, profile[i] - wave * drop)
+		end
+		table.insert(rings, ring)
+	end
+	for r = 1, #rings - 1 do
+		for i = 1, SIDES do
+			local j = i % SIDES + 1
+			quad(mesh, rings[r][i], rings[r + 1][i], rings[r + 1][j], rings[r][j])
+		end
+	end
+end
+
 local MAKE = {
+	turn = function(mesh, s) turn(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	ex = function(mesh, s) extrude(mesh, s[3], s[4], s[5], s[6]) end,
 	cyl = function(mesh, s)
 		local x0, x1, r0, r1, b = s[3], s[4], s[6], s[7], math.min(s[8], (s[4] - s[3]) / 3)
@@ -540,7 +564,7 @@ end
 -- length — длина готовой модели в стадах. toContent(em, имя) — во что превратить сетку, чтобы она пережила сохранение
 -- плейса (загрузка ассета); без него модель живёт только до закрытия Studio.
 -- Цвета записаны в саму сетку, поэтому весь ствол — одна деталь; Color детали умножается на них (так работает камуфляж).
-function GunBuilder.build(name, length, toContent)
+function GunBuilder.build(name, length, toContent, fidelity)
 	local AssetService = game:GetService("AssetService")
 	local byColor = GunBuilder.meshes(name)
 	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
@@ -573,7 +597,7 @@ function GunBuilder.build(name, length, toContent)
 	local em = AssetService:CreateEditableMesh()
 	for color, mesh in byColor do paintInto(em, mesh, Color3.fromRGB(table.unpack(COLORS[color])), scale, center) end
 	local content = toContent and toContent(em, name) or Content.fromObject(em)
-	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box })
+	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = fidelity or Enum.CollisionFidelity.Box })
 	part.Name = "Body"
 	part.Size = (high - low) * scale
 	part.Color = Color3.new(1, 1, 1)
@@ -635,5 +659,6 @@ function GunBuilder.dress(tool, model)
 end
 
 GunBuilder.Shapes = SHAPES
+GunBuilder.Colors = COLORS
 
 return GunBuilder

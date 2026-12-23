@@ -98,7 +98,7 @@ function PAINT.Brick()
 		if fy < 0.24 then k += 0.05 end -- светлая верхняя грань
 		if fy > 0.8 then k -= 0.06 end
 		local mix = math.clamp(-d / 0.03, 0, 1)
-		k = 0.7 + (math.min(k, 1) - 0.7) * mix
+		k = 0.78 + (math.min(k, 1) - 0.78) * mix
 		return k, k, k
 	end
 end
@@ -176,7 +176,7 @@ function PAINT.Asphalt()
 	return function(u, v)
 		local k = 0.93 + 0.05 * steps(big(u, v), 3, 0.3)
 		local id, _, ox, oy = dots(u, v)
-		if cell(id, 0, 512, 65) > 0.8 and ox * ox + oy * oy < 0.02 then k -= 0.08 end
+		if cell(id, 0, 512, 65) > 0.8 and ox * ox + oy * oy < 0.02 then k -= 0.035 end
 		return k, k, k
 	end
 end
@@ -195,11 +195,11 @@ end
 -- bases: какие материалы Роблокса заменяем, studs: сколько стадов занимает картинка
 local MATERIALS = {
 	{ paint = "Plaster", studs = 24, bases = { "Concrete", "Plaster" } },
-	{ paint = "Brick", studs = 14, bases = { "Brick" } },
+	{ paint = "Brick", studs = 9, bases = { "Brick" } },
 	{ paint = "Planks", studs = 12, bases = { "WoodPlanks" } },
 	{ paint = "Wood", studs = 10, bases = { "Wood" } },
 	{ paint = "Snow", studs = 48, bases = { "Snow" } },
-	{ paint = "Rock", studs = 40, bases = { "Rock", "Slate" } },
+	{ paint = "Rock", studs = 40, bases = { "Rock", "Slate", "Ground" } },
 	{ paint = "Stones", studs = 14, bases = { "Cobblestone" } },
 	{ paint = "Asphalt", studs = 28, bases = { "Asphalt" } },
 	{ paint = "Ice", studs = 60, bases = { "Glacier", "Ice" } },
