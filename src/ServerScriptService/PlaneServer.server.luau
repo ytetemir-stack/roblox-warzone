@@ -48,12 +48,21 @@ local function part(name, size, offset, color)
 	return p
 end
 local body = part("Body", Vector3.new(9, 9, 44), Vector3.new(0, 0, 0))
-part("Wings", Vector3.new(70, 1.5, 11), Vector3.new(0, -1, 2))
-part("TailWing", Vector3.new(22, 1, 6), Vector3.new(0, 2, 20))
-part("TailFin", Vector3.new(1, 10, 7), Vector3.new(0, 8, 20))
-part("Nose", Vector3.new(7, 7, 4), Vector3.new(0, 0, -24), Color3.fromRGB(60, 65, 70))
-for _, x in { -18, 18 } do
-	part("Engine", Vector3.new(4, 4, 8), Vector3.new(x, -3, 0), Color3.fromRGB(50, 50, 55))
+local models = game:GetService("ServerStorage"):FindFirstChild("Models") -- красивые модели из GunBuilder
+if models and models:FindFirstChild("Plane") then
+	body.Transparency = 1
+	local look = models.Plane:Clone()
+	look.Name = "Look"
+	look:PivotTo(CFrame.identity)
+	look.Parent = plane
+else
+	part("Wings", Vector3.new(70, 1.5, 11), Vector3.new(0, -1, 2))
+	part("TailWing", Vector3.new(22, 1, 6), Vector3.new(0, 2, 20))
+	part("TailFin", Vector3.new(1, 10, 7), Vector3.new(0, 8, 20))
+	part("Nose", Vector3.new(7, 7, 4), Vector3.new(0, 0, -24), Color3.fromRGB(60, 65, 70))
+	for _, x in { -18, 18 } do
+		part("Engine", Vector3.new(4, 4, 8), Vector3.new(x, -3, 0), Color3.fromRGB(50, 50, 55))
+	end
 end
 plane.PrimaryPart = body
 plane.Parent = workspace
@@ -136,9 +145,11 @@ local function addParachute(char)
 	if not hrp or char:FindFirstChild("Parachute") then return end
 	local model = Instance.new("Model")
 	model.Name = "Parachute"
-	local canopy = Instance.new("Part")
+	local dome = models and models:FindFirstChild("Canopy")
+	local canopy = dome and dome.Body:Clone() or Instance.new("Part")
 	canopy.Name = "Canopy"
-	canopy.Size = Vector3.new(12, 1.2, 9)
+	canopy.Anchored = false
+	if not dome then canopy.Size = Vector3.new(12, 1.2, 9) end
 	local owner = Players:GetPlayerFromCharacter(char)
 	local look = Catalog.find("chute", owner and owner:GetAttribute("Chute") or "default") or Catalog.Chutes[1]
 	canopy.Color = look.color
@@ -155,7 +166,7 @@ local function addParachute(char)
 	-- стропы
 	for _, x in { -5, 5 } do
 		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(x, -0.6, 0)
+		a0.Position = dome and Vector3.new(math.sign(x) * canopy.Size.X * 0.44, -canopy.Size.Y * 0.35, 0) or Vector3.new(x, -0.6, 0)
 		a0.Parent = canopy
 		local a1 = Instance.new("Attachment")
 		a1.Position = Vector3.new(x * 0.15, 1, 0)

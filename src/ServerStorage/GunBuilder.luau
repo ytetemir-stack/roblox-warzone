@@ -1,16 +1,18 @@
 -- GunBuilder: мультяшные модели оружия и лута, собранные из простых форм со скруглёнными краями.
--- Запускается только в редакторе (как MapBuilder): GunBuilder.build("Rifle") возвращает Model с деталями по цветам.
+-- Запускается только в редакторе (как MapBuilder): GunBuilder.build("Rifle") возвращает Model из одной раскрашенной сетки.
 -- Формы (SHAPES), координаты: x вперёд по стволу, y вверх:
 --   ex   — цвет, толщина, скругление, сдвиг вбок, контур { x, y, x, y, ... }
 --   cyl  — цвет, x начала, x конца, высота, радиус, радиус на конце, скругление, сдвиг вбок
 --   ball — цвет, радиус, x, y;  ring — цвет, радиус, толщина, x, y, стоит ли вдоль ствола (1) или лежит (0)
+--   body — цвет, высота, сдвиг вбок, профиль { x, радиус, x, радиус, ... }
+--   roll = угол, around = высота: повернуть форму вокруг продольной оси на этой высоте (так выгнут купол парашюта)
 local GunBuilder = {}
 
 local COLORS = {
 	dark = { 44, 48, 60 }, mid = { 84, 92, 110 }, light = { 176, 186, 202 }, white = { 228, 236, 246 },
 	orange = { 255, 128, 36 }, cyan = { 38, 196, 224 }, blue = { 44, 92, 206 }, green = { 74, 158, 88 },
 	wood = { 178, 108, 58 }, wood2 = { 140, 80, 42 }, yellow = { 255, 200, 48 }, khaki = { 150, 142, 92 },
-	red = { 255, 60, 50 }, red2 = { 214, 58, 52 }, glass = { 96, 190, 255 },
+	red = { 255, 60, 50 }, red2 = { 214, 58, 52 }, grey = { 188, 188, 188 }, glass = { 96, 190, 255 },
 }
 
 local SHAPES = {
@@ -52,8 +54,7 @@ local SHAPES = {
 		{ "ex", "dark", .05, .015, .13, { -.16, .5, .24, .5, .24, .86, -.16, .86 } },
 		{ "ex", "dark", .05, .015, -.13, { -.16, .5, .24, .5, .24, .86, -.16, .86 } },
 		{ "ex", "orange", .31, .02, 0, { -.16, .82, .24, .82, .24, .89, -.16, .89 } },
-		{ "ex", "glass", .21, 0, 0, { .14, .52, .16, .52, .16, .82, .14, .82 } },
-		{ "ball", "red", .022, .13, .67 },
+		{ "ball", "red", .008, .13, .67 }, -- без стекла: сетка непрозрачная, сквозь него не видно врага
 	},
 	SMG = {
 		{ "ex", "blue", .34, .06, 0, { -.6, -.06, .95, -.06, 1.05, .04, 1.05, .26, .92, .36, -.5, .36, -.6, .26 } },
@@ -234,6 +235,48 @@ local SHAPES = {
 		{ "ring", "light", .17, .035, -.32, .62, 1 },
 	},
 }
+
+SHAPES.Plane = {
+	{ "body", "white", 0, 0, { -5, .2, -4.9, .3, -4.5, .45, -3, .82, -1.5, 1.05, 2.5, 1.1, 3.5, 1.02, 4.3, .78, 4.75, .48, 4.95, .2 } },
+	{ "ex", "orange", 2.26, .04, 0, { -2, -.2, 2.9, -.2, 2.9, .02, -2, .02 } },
+	{ "ex", "orange", .26, .09, 0, { -5.3, 2.6, -4.5, 2.6, -2.9, .7, -4.95, .2 } },
+	{ "ex", "white", .32, .06, 0, { -5.36, 2.66, -4.4, 2.66, -4.75, 2.2, -5.25, 2.2 } },
+	{ "ex", "orange", 4.6, .08, 0, { -5.05, .32, -3.9, .3, -3.75, .42, -3.95, .54, -5, .52 } },
+	{ "ex", "orange", 13, .1, 0, { -.7, .8, 1.5, .76, 1.75, .92, 1.45, 1.1, -.7, 1 } },
+	{ "ex", "white", 1.1, .1, 6.1, { -.8, .74, 1.6, .7, 1.88, .92, 1.55, 1.17, -.8, 1.06 } },
+	{ "ex", "white", 1.1, .1, -6.1, { -.8, .74, 1.6, .7, 1.88, .92, 1.55, 1.17, -.8, 1.06 } },
+	{ "ex", "glass", 1.25, .05, 0, { 3.15, .72, 4.35, .42, 4.15, .72, 3.55, 1.08, 3.15, 1.14 } },
+	{ "ex", "dark", .5, .05, .72, { 1.35, -1, 1.6, -1, 1.55, -1.45, 1.4, -1.45 } },
+	{ "ex", "dark", .5, .05, -.72, { 1.35, -1, 1.6, -1, 1.55, -1.45, 1.4, -1.45 } },
+}
+for i = 0, 5 do -- иллюминаторы
+	local x = -1.65 + i * 0.72
+	table.insert(SHAPES.Plane, { "ex", "glass", 2.2, .05, 0, { x, .18, x + .4, .18, x + .4, .56, x, .56 } })
+end
+for _, side in { -2.7, 2.7 } do -- моторы и винты
+	table.insert(SHAPES.Plane, { "cyl", "mid", .3, 2.3, .62, .5, .5, .14, side })
+	table.insert(SHAPES.Plane, { "cyl", "yellow", 1.75, 1.95, .62, .52, .52, .02, side })
+	table.insert(SHAPES.Plane, { "cyl", "yellow", 2.28, 2.75, .62, .24, .12, .05, side })
+	table.insert(SHAPES.Plane, { "ex", "dark", .2, .02, side, { 2.42, -.55, 2.5, -.55, 2.5, 1.79, 2.42, 1.79 } })
+	table.insert(SHAPES.Plane, { "ex", "dark", 2.34, .02, side, { 2.42, .52, 2.5, .52, 2.5, .72, 2.42, .72 } })
+end
+for _, at in { { 1.48, .72, .42 }, { 1.48, -.72, .42 }, { -4.2, 0, .24 } } do -- колёса
+	local rim = {}
+	for i = 0, 11 do
+		local a = i / 12 * 2 * math.pi
+		table.insert(rim, at[1] + math.cos(a) * at[3])
+		table.insert(rim, -1.75 + at[3] + math.sin(a) * at[3])
+	end
+	table.insert(SHAPES.Plane, { "ex", "dark", .3, .06, at[2], rim })
+end
+table.insert(SHAPES.Plane, { "ex", "dark", .12, .02, 0, { -4.27, -1.4, -4.13, -1.4, -4.13, -.4, -4.27, -.4 } })
+
+-- купол парашюта из девяти надутых секций; он светлый, а цвет даёт Color детали
+SHAPES.Canopy = {}
+for i = -4, 4 do
+	table.insert(SHAPES.Canopy, { "ex", i % 2 == 0 and "white" or "grey", .28, .03, 0,
+		{ -.48, 0, -.15, -.03, .28, -.03, .48, .03, .46, .1, .28, .17, 0, .18, -.28, .11, -.48, .03 }, roll = math.rad(i * 8.5), around = -1.75 })
+end
 
 ---------------------------------------------------------------- геометрия
 -- сетка: points — точки { x, y, z }, tris — тройки номеров. Оси уже игровые: вперёд это -Z, вверх Y.
@@ -421,6 +464,11 @@ local MAKE = {
 		end
 		lathe(mesh, profile, s[5], 0)
 	end,
+	body = function(mesh, s)
+		local profile = {}
+		for i = 1, #s[5], 2 do table.insert(profile, { s[5][i], s[5][i + 1] }) end
+		lathe(mesh, profile, s[3], s[4])
+	end,
 	ring = function(mesh, s) ring(mesh, s[3], s[4], s[5], s[6], s[7]) end,
 }
 
@@ -429,7 +477,17 @@ function GunBuilder.meshes(name)
 	local byColor = {}
 	for _, s in SHAPES[name] do
 		byColor[s[2]] = byColor[s[2]] or newMesh()
+		local points = byColor[s[2]].points
+		local first = #points + 1
 		MAKE[s[1]](byColor[s[2]], s)
+		if s.roll then
+			local c, sn = math.cos(s.roll), math.sin(s.roll)
+			for i = first, #points do
+				local p = points[i]
+				local x, y = p[1], p[2] - s.around
+				p[1], p[2] = x * c - y * sn, s.around + x * sn + y * c
+			end
+		end
 	end
 	return byColor
 end
@@ -438,20 +496,20 @@ end
 -- точки крепления { x, y }: прицел, дуло, правая и левая рука
 local POINTS = {
 	Rifle = { Aim = { 0, 0.67 }, Muzzle = { 2.58, 0.17 }, RightGrip = { -0.36, -0.3 }, LeftGrip = { 1.2, 0 } },
-	SMG = { Aim = { -0.28, 0.6 }, Muzzle = { 1.45, 0.16 }, RightGrip = { -0.3, -0.3 }, LeftGrip = { 0.7, -0.25 } },
+	SMG = { Aim = { -0.28, 0.63 }, Muzzle = { 1.45, 0.16 }, RightGrip = { -0.3, -0.3 }, LeftGrip = { 0.7, -0.25 } },
 	DMR = { Aim = { -0.8, 0.62 }, Muzzle = { 3.25, 0.14 }, RightGrip = { -0.54, -0.28 }, LeftGrip = { 1.25, -0.05 } },
 	Pistol = { Aim = { -0.46, 0.41 }, Muzzle = { 0.82, 0.19 }, RightGrip = { -0.38, -0.4 }, LeftGrip = { -0.36, -0.5 } },
 	Shotgun = { Aim = { -0.4, 0.42 }, Muzzle = { 2.32, 0.22 }, RightGrip = { -0.5, -0.28 }, LeftGrip = { 1.25, -0.08 } },
 	Sniper = { Aim = { -0.93, 0.66 }, Muzzle = { 3.74, 0.14 }, RightGrip = { -0.5, -0.3 }, LeftGrip = { 1.2, 0 } },
-	LMG = { Aim = { 0, 0.72 }, Muzzle = { 2.87, 0.16 }, RightGrip = { -0.5, -0.32 }, LeftGrip = { 1.1, 0 } },
+	LMG = { Aim = { 0, 0.86 }, Muzzle = { 2.87, 0.16 }, RightGrip = { -0.5, -0.32 }, LeftGrip = { 1.1, 0 } },
 }
 local SMOOTH = math.cos(math.rad(40)) -- грани под меньшим углом сглаживаются, остальные остаются острыми
 
-local function editable(mesh, scale)
-	local em = game:GetService("AssetService"):CreateEditableMesh()
+-- переносит сетку одного цвета в общую; center — середина всей модели
+local function paintInto(em, mesh, color, scale, center)
 	local points, ids, faces, around = {}, {}, {}, {}
 	for i, p in mesh.points do
-		points[i] = Vector3.new(p[1], p[2], p[3]) * scale
+		points[i] = Vector3.new(p[1], p[2], p[3]) * scale - center
 		ids[i] = em:AddVertex(points[i])
 		around[i] = {}
 	end
@@ -463,6 +521,7 @@ local function editable(mesh, scale)
 			for _, i in t do table.insert(around[i], face) end
 		end
 	end
+	local paint = em:AddColor(color, 1)
 	for _, face in faces do
 		local id = em:AddTriangle(ids[face.t[1]], ids[face.t[2]], ids[face.t[3]])
 		local normals = {}
@@ -474,19 +533,25 @@ local function editable(mesh, scale)
 			normals[k] = em:AddNormal(sum.Unit)
 		end
 		em:SetFaceNormals(id, normals)
+		em:SetFaceColors(id, { paint, paint, paint })
 	end
-	return em
 end
 
 -- length — длина готовой модели в стадах. toContent(em, имя) — во что превратить сетку, чтобы она пережила сохранение
 -- плейса (загрузка ассета); без него модель живёт только до закрытия Studio.
+-- Цвета записаны в саму сетку, поэтому весь ствол — одна деталь; Color детали умножается на них (так работает камуфляж).
 function GunBuilder.build(name, length, toContent)
+	local AssetService = game:GetService("AssetService")
 	local byColor = GunBuilder.meshes(name)
-	local front, back = math.huge, -math.huge
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
 	for _, mesh in byColor do
-		for _, p in mesh.points do front, back = math.min(front, p[3]), math.max(back, p[3]) end
+		for _, p in mesh.points do
+			local v = Vector3.new(p[1], p[2], p[3])
+			low, high = low:Min(v), high:Max(v)
+		end
 	end
-	local scale = length / (back - front)
+	local scale = length / (high.Z - low.Z)
+	local center = (low + high) / 2 * scale
 
 	local model = Instance.new("Model")
 	model.Name = name
@@ -504,24 +569,19 @@ function GunBuilder.build(name, length, toContent)
 		a.Position = Vector3.new(0, at[2], -at[1]) * scale
 		a.Parent = root
 	end
-	for color, mesh in byColor do
-		-- MeshPart ставит сетку центром в свою точку, поэтому запоминаем, где этот центр был
-		local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
-		for _, p in mesh.points do
-			local v = Vector3.new(p[1], p[2], p[3]) * scale
-			low, high = low:Min(v), high:Max(v)
-		end
-		local em = editable(mesh, scale)
-		local content = toContent and toContent(em, name .. "_" .. color) or Content.fromObject(em)
-		local part = game:GetService("AssetService"):CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box })
-		part.Name = color
-		part.Color = Color3.fromRGB(table.unpack(COLORS[color]))
-		part.Material = color == "glass" and Enum.Material.Glass or color == "red" and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
-		part.CFrame = CFrame.new((low + high) / 2)
-		part.Anchored = true
-		part.Parent = model
-	end
+
+	local em = AssetService:CreateEditableMesh()
+	for color, mesh in byColor do paintInto(em, mesh, Color3.fromRGB(table.unpack(COLORS[color])), scale, center) end
+	local content = toContent and toContent(em, name) or Content.fromObject(em)
+	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box })
+	part.Name = "Body"
+	part.Size = (high - low) * scale
+	part.Color = Color3.new(1, 1, 1)
+	part.Material = Enum.Material.SmoothPlastic
+	part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
+	part.CFrame = CFrame.new(center)
+	part.Anchored = true
+	part.Parent = model
 	model.PrimaryPart = root
 	model:SetAttribute("Length", length)
 	return model
@@ -530,11 +590,11 @@ end
 ---------------------------------------------------------------- новые стволы
 -- Инструмент делается из автомата (Weapons.Rifle): те же скрипты, другие атрибуты.
 local STATS = {
-	Shotgun = { DisplayName = "ДРОБОВИК", Damage = 11, Pellets = 8, PelletSpread = 4, HeadshotMult = 1.3, RPM = 75, MagSize = 6, ReserveAmmo = 24, ReloadTime = 2.6,
+	Shotgun = { DisplayName = "ДРОБОВИК", SoundSpeed = 0.65, Damage = 11, Pellets = 8, PelletSpread = 4, HeadshotMult = 1.3, RPM = 75, MagSize = 6, ReserveAmmo = 24, ReloadTime = 2.6,
 		Auto = false, Range = 90, HipSpread = 1.5, AdsSpread = 0.5, RecoilUp = 4, RecoilSide = 0.8, AimFOV = 60, Scope = false },
-	Sniper = { DisplayName = "СНАЙПЕРКА", Damage = 110, HeadshotMult = 2.5, RPM = 45, MagSize = 5, ReserveAmmo = 20, ReloadTime = 3,
+	Sniper = { DisplayName = "СНАЙПЕРКА", SoundSpeed = 0.8, HipDist = 1.1, AimDist = 0.7, Damage = 110, HeadshotMult = 2.5, RPM = 45, MagSize = 5, ReserveAmmo = 20, ReloadTime = 3,
 		Auto = false, Range = 900, HipSpread = 7, AdsSpread = 0.02, RecoilUp = 5, RecoilSide = 0.6, AimFOV = 18, Scope = true },
-	LMG = { DisplayName = "ПУЛЕМЁТ", Damage = 18, HeadshotMult = 1.7, RPM = 700, MagSize = 75, ReserveAmmo = 150, ReloadTime = 4.5,
+	LMG = { DisplayName = "ПУЛЕМЁТ", SoundSpeed = 0.85, Damage = 18, HeadshotMult = 1.7, RPM = 700, MagSize = 75, ReserveAmmo = 150, ReloadTime = 4.5,
 		Auto = true, Range = 450, HipSpread = 4.5, AdsSpread = 0.7, RecoilUp = 0.9, RecoilSide = 0.6, AimFOV = 58, Scope = false },
 }
 
@@ -543,6 +603,7 @@ function GunBuilder.addWeapon(name, model)
 	local weapons = game:GetService("ServerStorage").Weapons
 	local tool = weapons.Rifle:Clone()
 	tool.Name = name
+	if name ~= "LMG" then tool:SetAttribute("ShotSound", weapons.DMR:GetAttribute("ShotSound")) end
 	for key, value in STATS[name] do tool:SetAttribute(key, value) end
 	model.Parent = game:GetService("ReplicatedStorage").GunModels
 	GunBuilder.dress(tool, model)

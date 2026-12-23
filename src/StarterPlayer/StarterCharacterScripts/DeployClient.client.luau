@@ -34,6 +34,13 @@ hint.TextColor3 = Color3.new(1, 1, 1)
 hint.TextStrokeTransparency = 0.3
 hint.Text = ""
 hint.Parent = gui
+-- надпись меняем только на новую: если писать её каждый кадр, она затирает перевод
+local said = ""
+local function say(text)
+	if text == said then return end
+	said = text
+	hint.Text = text
+end
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function state()
@@ -171,7 +178,7 @@ local function onRender()
 		end
 		local chute = canChute()
 		if char:GetAttribute("CanChute") ~= chute then char:SetAttribute("CanChute", chute) end
-		hint.Text = chute and not Controls.isTouch() and "[ПРОБЕЛ] ПАРАШЮТ" or ""
+		say(chute and not Controls.isTouch() and "[ПРОБЕЛ] ПАРАШЮТ" or "")
 		touchDelta = Vector2.zero
 		return
 	end
@@ -186,7 +193,7 @@ local function onRender()
 			yaw = math.atan2(-lv.X, -lv.Z) + math.rad(25)
 			pitch = math.rad(-48)
 		end
-		hint.Text = Controls.isTouch() and "" or "[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ"
+		say(Controls.isTouch() and "" or "[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ")
 	else
 		target = hrp.Position + Vector3.new(0, 2.5, 0)
 		if not yaw then
@@ -194,7 +201,7 @@ local function onRender()
 			yaw = math.atan2(-lv.X, -lv.Z)
 			pitch = math.rad(-45)
 		end
-		hint.Text = (s == "freefall" and not Controls.isTouch()) and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or ""
+		say((s == "freefall" and not Controls.isTouch()) and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or "")
 		showCharacter()
 	end
 	active = true
