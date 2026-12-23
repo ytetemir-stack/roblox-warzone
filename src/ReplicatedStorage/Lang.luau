@@ -20,6 +20,10 @@ local EXACT = {
 	["Больше всех убийств за 5 минут — победа"] = "Most kills in 5 minutes wins", ["ЗАРУБА ОКОНЧЕНА"] = "RUSH IS OVER",
 	["Награда даётся от минуты в бою"] = "Play at least a minute to earn a reward", ["В ЛОББИ"] = "LOBBY", ["[L]  В ЛОББИ"] = "[L]  LOBBY",
 	["Кредиты"] = "Credits", ["Победы"] = "Wins",
+	["ОДИН НА ВСЕХ"] = "ONE VS ALL", ["ОТРЯД ИЗ 2"] = "SQUAD OF 2", ["ОТРЯД ИЗ 3"] = "SQUAD OF 3", ["5 МИНУТ С ВОЗРОЖДЕНИЕМ"] = "5 MINUTES, RESPAWNS ON",
+	["ВЫБЕРИ РЕЖИМ — ВСТАНЬ В КРУГ"] = "PICK A MODE: STEP INTO A CIRCLE", ["ЛУЧШИЕ ИГРОКИ"] = "TOP PLAYERS",
+	["ТИР"] = "RANGE", ["ЗОНА СТРЕЛЬБЫ"] = "FIRING ZONE", ["ПРИСТРЕЛЯЙ СТВОЛ"] = "TRY YOUR GUNS", ["любое оружие — на стойке, [E]"] = "any gun from the rack: [E]", ["[E] ВЗЯТЬ"] = "[E] TAKE",
+	["КАМУФЛЯЖИ ДЛЯ СТВОЛОВ"] = "GUN CAMOS", ["ЦВЕТ КУПОЛА"] = "CANOPY COLOURS",
 
 	-- магазин
 	["ПАРАШЮТЫ"] = "PARACHUTES", ["ОРУЖЕЙНИК"] = "GUNSMITH",
