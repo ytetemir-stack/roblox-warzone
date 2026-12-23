@@ -42,7 +42,7 @@ local EXACT = {
 	["ПАТРОНЫ"] = "AMMO", ["БРОНЕПЛАСТИНА"] = "ARMOR PLATE", ["ГРАНАТА"] = "GRENADE", ["Подобрать"] = "Pick up",
 	["ВСТАВКА ПЛАСТИНЫ"] = "INSERTING PLATE", ['<font size="26">ПЕРЕЗАРЯДКА</font>'] = '<font size="26">RELOADING</font>',
 	["БРОНЯ СЛОМАНА"] = "ARMOR BROKEN", ["УБИТ"] = "KILLED", ["ДВОЙНОЕ УБИЙСТВО"] = "DOUBLE KILL", ["ТРОЙНОЕ УБИЙСТВО"] = "TRIPLE KILL", ["ЧЕТВЕРНОЕ УБИЙСТВО"] = "QUAD KILL", ["МЯСОРУБКА"] = "RAMPAGE", ["ЗОНА ЗАКРЫЛАСЬ"] = "ZONE CLOSED",
-	["[ПРОБЕЛ] ПАРАШЮТ"] = "[SPACE] PARACHUTE", ["[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ"] = "[SPACE] OPEN PARACHUTE",
+	["[ПРОБЕЛ] ПАРАШЮТ"] = "[SPACE] PARACHUTE", ["[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ"] = "[SPACE] OPEN PARACHUTE", ["[ПРОБЕЛ] ОТОРВАТЬ ПАРАШЮТ"] = "[SPACE] CUT PARACHUTE", ["ОТОРВАТЬ"] = "CUT",
 	["[ПРОБЕЛ] ПРЫГНУТЬ   •   МЫШЬ — ОСМОТРЕТЬСЯ"] = "[SPACE] JUMP   •   MOUSE: LOOK AROUND",
 
 	-- кнопки на телефоне

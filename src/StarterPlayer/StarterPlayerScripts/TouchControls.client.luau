@@ -151,8 +151,8 @@ RunService.RenderStepped:Connect(function()
 		plateCount.Text = tostring(char:GetAttribute("Plates") or 0)
 		grenadeCount.Text = tostring(char:GetAttribute("Grenades") or 0)
 	end
-	deploy.Visible = alive and (state == "plane" or state == "freefall" or canChute)
-	deployText.Text = state == "plane" and "ПРЫГНУТЬ" or "ПАРАШЮТ"
+	deploy.Visible = alive and (inAir or canChute)
+	deployText.Text = state == "plane" and "ПРЫГНУТЬ" or state == "parachute" and "ОТОРВАТЬ" or "ПАРАШЮТ"
 	if deploy.Visible then fire.Visible = false end
 	sprintStroke.Color = char and char:GetAttribute("Sprinting") and GOLD or Color3.new(1, 1, 1)
 	if fireTouch and not fire.Visible then stopFire() end

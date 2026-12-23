@@ -1,6 +1,7 @@
 -- DeployClient: камера в самолёте, прыжок, свободное падение и парашют.
 -- Пробел в самолёте — прыгнуть, Пробел в падении — открыть парашют.
--- Парашют откроется сам, если падать слишком низко.
+-- Пробел на парашюте — оторвать его, ещё раз Пробел — раскрыть снова.
+-- Парашют откроется сам, если падать слишком низко (после отрыва — у самой земли).
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,8 @@ local FREEFALL_STEER = 70      -- скорость полёта вбок в па
 local CHUTE_FALL = 20          -- скорость спуска на парашюте
 local CHUTE_STEER = 40         -- скорость полёта вбок на парашюте
 local AUTO_OPEN_HEIGHT = 90    -- на этой высоте над землёй парашют откроется сам
+local RESCUE_HEIGHT = 45       -- то же, если парашют уже отрывали: можно падать дольше
+local CUT_DELAY = 0.6          -- столько секунд после раскрытия парашют не оторвать, чтобы не сорвать его случайно
 local MIN_CHUTE_HEIGHT = 12    -- с такой высоты можно раскрыть парашют, спрыгнув со здания
 
 local gui = Instance.new("ScreenGui")
@@ -65,6 +68,21 @@ local function canChute()
 	return heightAboveGround() >= MIN_CHUTE_HEIGHT
 end
 
+local openedAt = 0      -- когда раскрыли парашют
+local wasCut = false    -- уже отрывали в этом прыжке
+local requested = nil   -- чтобы не слать одно и то же действие каждый кадр
+char:GetAttributeChangedSignal("DeployState"):Connect(function()
+	requested = nil
+	local s = state()
+	if s == "parachute" then openedAt = os.clock() end
+	if s == "landed" or s == "plane" then wasCut = false end
+end)
+local function cutChute()
+	if os.clock() - openedAt < CUT_DELAY then return end
+	wasCut = true
+	dropEvent:FireServer("cut")
+end
+
 UIS.InputBegan:Connect(function(input)
 	if UIS:GetFocusedTextBox() then return end
 	if input.KeyCode == Enum.KeyCode.Space then
@@ -73,6 +91,8 @@ UIS.InputBegan:Connect(function(input)
 			dropEvent:FireServer("jump")
 		elseif s == "freefall" then
 			dropEvent:FireServer("open")
+		elseif s == "parachute" then
+			cutChute()
 		elseif canChute() then
 			-- ждём кадр: если пробел уже ушёл на залезание на край — парашют не открываем
 			task.defer(function()
@@ -90,6 +110,8 @@ local deployTouch = Controls.on("deploy", function()
 		dropEvent:FireServer("jump")
 	elseif s == "freefall" or canChute() then
 		dropEvent:FireServer("open")
+	elseif s == "parachute" then
+		cutChute()
 	end
 end)
 script.Destroying:Connect(function() deployTouch:Disconnect() end)
@@ -201,7 +223,7 @@ local function onRender()
 			yaw = math.atan2(-lv.X, -lv.Z)
 			pitch = math.rad(-45)
 		end
-		say((s == "freefall" and not Controls.isTouch()) and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or "")
+		say(Controls.isTouch() and "" or s == "freefall" and "[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ" or "[ПРОБЕЛ] ОТОРВАТЬ ПАРАШЮТ")
 		showCharacter()
 	end
 	active = true
@@ -243,8 +265,6 @@ if camera.CameraType == Enum.CameraType.Scriptable then
 end
 camera.CameraSubject = hum
 
-local requested = nil -- чтобы не слать одно и то же действие каждый кадр
-
 RunService.Heartbeat:Connect(function()
 	local s = state()
 	if s ~= "freefall" and s ~= "parachute" then
@@ -260,7 +280,7 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	if s == "freefall" and requested ~= "open" and heightAboveGround() < AUTO_OPEN_HEIGHT then
+	if s == "freefall" and requested ~= "open" and heightAboveGround() < (wasCut and RESCUE_HEIGHT or AUTO_OPEN_HEIGHT) then
 		requested = "open"
 		dropEvent:FireServer("open")
 	end

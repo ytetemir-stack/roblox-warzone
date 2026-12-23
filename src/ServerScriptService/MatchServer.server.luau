@@ -197,7 +197,7 @@ local function startMatch(mode)
 		end
 	end
 	playerSquads = squads
-	squads += Bots.start(math.max(0, FILL_SQUADS - squads), squads + 1)
+	squads += Bots.start(math.max(0, FILL_SQUADS - squads), squads + 1, { fromPlane = true })
 	startSquads = squads
 	matchStart = os.clock()
 	workspace:SetAttribute("MatchId", id)

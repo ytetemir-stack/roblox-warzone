@@ -2,7 +2,7 @@
 -- Состояния игрока (атрибут DeployState на персонаже):
 --   plane     — сидит в самолёте
 --   freefall  — свободное падение
---   parachute — летит на парашюте
+--   parachute — летит на парашюте; его можно оторвать (снова freefall) и раскрыть ещё раз
 --   landed    — на земле
 -- Самолёт летит один раз за матч (когда MatchServer ставит MatchState = "drop").
 -- В самолёт попадают только игроки с атрибутом DropPending (их ставит MatchServer), остальные — в лобби.
@@ -10,12 +10,13 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local dropEvent = RS:WaitForChild("DropEvent")
-local Catalog = require(RS:WaitForChild("ShopCatalog"))
+local Parachute = require(script.Parent:WaitForChild("Parachute"))
 
 local HEIGHT = 380                              -- высота полёта
 local START = Vector3.new(-700, HEIGHT, -230)   -- откуда летит (над краем карты)
 local FINISH = Vector3.new(700, HEIGHT, 230)    -- куда летит
 local SPEED = 70                                -- скорость самолёта (пролёт ~21 сек)
+local CUT_LOW = 45                              -- если оторвать парашют ниже, это обычное падение с уроном
 local EJECT_BEFORE_END = 250                    -- за столько до конца маршрута всех выкидывает (чтобы приземлились на карте)
 
 local dir = (FINISH - START).Unit
@@ -125,7 +126,9 @@ RunService.Heartbeat:Connect(function()
 	end
 	local cf = planeCFrame(progress)
 	plane:PivotTo(cf)
-	local nearEnd = progress > length - EJECT_BEFORE_END -- в конце маршрута всех выкидывает автоматически
+	local nearEnd = progress > length - EJECT_BEFORE_END
+	plane:SetAttribute("LastCall", nearEnd) -- боты тоже больше не ждут
+	-- в конце маршрута всех выкидывает автоматически
 	for player in passengers do
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -140,47 +143,17 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ---------------------------------------------------------------- прыжок / парашют / приземление
-local function addParachute(char)
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp or char:FindFirstChild("Parachute") then return end
-	local model = Instance.new("Model")
-	model.Name = "Parachute"
-	local dome = models and models:FindFirstChild("Canopy")
-	local canopy = dome and dome.Body:Clone() or Instance.new("Part")
-	canopy.Name = "Canopy"
-	canopy.Anchored = false
-	if not dome then canopy.Size = Vector3.new(12, 1.2, 9) end
-	local owner = Players:GetPlayerFromCharacter(char)
-	local look = Catalog.find("chute", owner and owner:GetAttribute("Chute") or "default") or Catalog.Chutes[1]
-	canopy.Color = look.color
-	canopy.Material = look.material
-	canopy.CanCollide = false
-	canopy.CanQuery = false
-	canopy.Massless = true
-	canopy.CFrame = hrp.CFrame * CFrame.new(0, 10, 0)
-	canopy.Parent = model
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = hrp
-	weld.Part1 = canopy
-	weld.Parent = canopy
-	-- стропы
-	for _, x in { -5, 5 } do
-		local a0 = Instance.new("Attachment")
-		a0.Position = dome and Vector3.new(math.sign(x) * canopy.Size.X * 0.44, -canopy.Size.Y * 0.35, 0) or Vector3.new(x, -0.6, 0)
-		a0.Parent = canopy
-		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(x * 0.15, 1, 0)
-		a1.Parent = hrp
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = a0
-		beam.Attachment1 = a1
-		beam.Width0 = 0.1
-		beam.Width1 = 0.1
-		beam.Color = ColorSequence.new(Color3.fromRGB(40, 40, 40))
-		beam.FaceCamera = true
-		beam.Parent = canopy
-	end
-	model.Parent = char
+local function openChute(player, char)
+	char:SetAttribute("DeployState", "parachute")
+	Parachute.attach(char, player:GetAttribute("Chute"))
+end
+
+local function heightOf(char, hrp)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	local r = workspace:Raycast(hrp.Position, Vector3.new(0, -2000, 0), params)
+	return r and (hrp.Position.Y - r.Position.Y) or math.huge
 end
 
 dropEvent.OnServerEvent:Connect(function(player, action)
@@ -191,26 +164,21 @@ dropEvent.OnServerEvent:Connect(function(player, action)
 	if action == "jump" and state == "plane" and passengers[player] then
 		eject(player)
 	elseif action == "open" and state == "freefall" then
-		char:SetAttribute("DeployState", "parachute")
-		addParachute(char)
+		openChute(player, char)
+	elseif action == "cut" and state == "parachute" then
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		Parachute.detach(char, true)
+		char:SetAttribute("DeployState", heightOf(char, hrp) > CUT_LOW and "freefall" or "landed")
 	elseif action == "open" and (state == "landed" or state == nil) then
 		-- парашют при прыжке со здания/обрыва: проверяем, что игрок действительно высоко над землёй
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hrp and hum and hum.Health > 0 and not char:GetAttribute("Mantling") then
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { char }
-			local r = workspace:Raycast(hrp.Position, Vector3.new(0, -2000, 0), params)
-			local h = r and (hrp.Position.Y - r.Position.Y) or math.huge
-			if h >= 9 then
-				char:SetAttribute("DeployState", "parachute")
-				addParachute(char)
-			end
+			if heightOf(char, hrp) >= 9 then openChute(player, char) end
 		end
 	elseif action == "land" and (state == "freefall" or state == "parachute") then
 		char:SetAttribute("DeployState", "landed")
-		local chute = char:FindFirstChild("Parachute")
-		if chute then chute:Destroy() end
+		Parachute.detach(char)
 	end
 end)

@@ -1,5 +1,5 @@
 -- Bots: боты, которые заполняют матч, если живых игроков мало.
---   Появляются на точках лута в начале матча, ходят по карте, держатся зоны, стреляют в игроков и друг в друга.
+--   Прыгают из самолёта к точкам лута (в «Зарубе» сразу стоят на них), ходят по карте, держатся зоны, стреляют в игроков и друг в друга.
 --   Каждый бот — отдельный отряд (атрибут Squad, как у игроков). Над головой честно написано «БОТ».
 --   MatchServer вызывает Bots.start / Bots.clear, LootServer слушает Bots.Died, чтобы выкинуть лут.
 local Players = game:GetService("Players")
@@ -7,8 +7,11 @@ local PathfindingService = game:GetService("PathfindingService")
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
 
 local Damage = require(script.Parent:WaitForChild("Damage"))
+local Parachute = require(script.Parent:WaitForChild("Parachute"))
+local Catalog = require(RS:WaitForChild("ShopCatalog"))
 
 local Bots = {}
 
@@ -24,14 +27,20 @@ local BOT_VS_BOT = 0.4         -- множитель меткости по др�
 local LANDING_GRACE = 4        -- столько секунд после приземления в игрока не стреляют
 local THINK = 0.2              -- как часто бот думает, сек
 local WALK_SPEED = 14
+local NAME_DISTANCE = 40       -- с какого расстояния видно имя
 local MIN_SPAWN_GAP = 60       -- минимум между ботами на старте
+
+-- прыжок из самолёта: скорости как у игрока (DeployClient)
+local FREEFALL_SPEED, FREEFALL_STEER = 90, 70
+local CHUTE_FALL, CHUTE_STEER = 20, 40
+local MIN_OPEN_HEIGHT = 90     -- ниже этой высоты парашют раскрывается в любом случае
 
 local WEAPONS = { "Rifle", "SMG", "Pistol" }
 local NAMES = { "Снежок", "Пельмень", "Валенок", "Сугроб", "Пингвин", "Морж", "Борщ", "Кефир", "Тапок", "Мороз", "Чайник", "Кактус", "Батон", "Хомяк", "Шуруп" }
 local SKINS = { Color3.fromRGB(234, 184, 146), Color3.fromRGB(204, 142, 105), Color3.fromRGB(124, 92, 70), Color3.fromRGB(255, 204, 153) }
 local CLOTHES = { Color3.fromRGB(196, 62, 62), Color3.fromRGB(58, 110, 196), Color3.fromRGB(74, 142, 84), Color3.fromRGB(226, 150, 48), Color3.fromRGB(132, 84, 176), Color3.fromRGB(40, 168, 176) }
 local PANTS = { Color3.fromRGB(52, 60, 84), Color3.fromRGB(92, 72, 58), Color3.fromRGB(70, 78, 92) }
-local ANIMS = { idle = "rbxassetid://507766388", run = "rbxassetid://507767714", hold = "rbxassetid://507768375" }
+local ANIMS = { idle = "rbxassetid://507766388", run = "rbxassetid://507767714", hold = "rbxassetid://507768375", fall = "rbxassetid://507767968" }
 
 local rng = Random.new()
 local alive = {}        -- модель бота -> номер отряда
@@ -157,7 +166,7 @@ local function findTarget(bot)
 		if c then consider(c, p.UserId == angryAt and ANGRY_SIGHT or SIGHT) end
 	end
 	for c, squad in alive do
-		if squad ~= bot.squad then consider(c, BOT_SIGHT) end
+		if squad ~= bot.squad and c:GetAttribute("DeployState") == "landed" then consider(c, BOT_SIGHT) end
 	end
 	table.sort(options, function(a, b) return a.dist < b.dist end)
 	for i = 1, math.min(#options, 4) do -- лучи недешёвые, проверяем только ближайших
@@ -349,6 +358,88 @@ local function think(bot, spots, gen)
 	end
 end
 
+---------------------------------------------------------------- прыжок из самолёта
+-- место под открытым небом рядом с точкой: иначе боты садились бы на крыши
+local function landingNear(goal)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace.Map }
+	for radius = 0, 48, 8 do
+		local turn = rng:NextNumber(0, 2 * math.pi)
+		for i = 1, 8 do
+			local a = turn + i * math.pi / 4
+			local at = goal + Vector3.new(math.cos(a), 0, math.sin(a)) * radius
+			local hit = workspace:Raycast(Vector3.new(at.X, 380, at.Z), Vector3.new(0, -500, 0), params)
+			if hit and hit.Instance == workspace.Terrain and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.8 then return hit.Position end
+		end
+	end
+	return goal
+end
+
+-- летит в самолёте, прыгает, когда цель рядом с маршрутом, и садится на парашюте. false — матч кончился или бота сбили
+local function dropIn(bot, goal, gen)
+	local char, root = bot.char, bot.root
+	local function valid() return generation == gen and alive[char] ~= nil end
+	local plane = workspace:WaitForChild("Plane")
+	goal = landingNear(goal)
+	local early = rng:NextNumber(20, 110) -- прыгают вразнобой, а не толпой
+
+	root.Anchored = true
+	bot.hum.NameDisplayDistance = 0 -- в самолёте все стоят в одной точке, имена слиплись бы
+	char:SetAttribute("DeployState", "plane")
+	while valid() do
+		local cf = plane:GetPivot()
+		if cf.Y < 1000 then -- самолёт в воздухе, а не спрятан
+			root.CFrame = cf
+			local ahead = flat(goal - cf.Position):Dot(cf.LookVector)
+			if ahead < early or plane:GetAttribute("LastCall") then break end
+		end
+		RunService.Heartbeat:Wait()
+	end
+	if not valid() then return false end
+
+	local fallAnim = loadAnim(bot.animator, ANIMS.fall, Enum.AnimationPriority.Movement)
+	fallAnim:Play()
+	root.CFrame = plane:GetPivot() * CFrame.new(rng:NextNumber(-3, 3), -9, rng:NextNumber(-6, 6))
+	root.Anchored = false
+	pcall(function() root:SetNetworkOwner(nil) end)
+	char:SetAttribute("DeployState", "freefall")
+	bot.hum.NameDisplayDistance = NAME_DISTANCE
+	bot.align.Enabled = true
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char, plane }
+	local started = os.clock()
+	local open = false
+	while valid() and os.clock() - started < 60 do
+		RunService.Heartbeat:Wait()
+		local pos = root.Position
+		local hit = workspace:Raycast(pos, Vector3.new(0, -1000, 0), params)
+		local height = hit and pos.Y - hit.Position.Y or math.huge
+		if height < 4.5 or (os.clock() - started > 1 and bot.hum.FloorMaterial ~= Enum.Material.Air) then break end
+
+		local way = flat(goal - pos)
+		-- раскрываемся тем раньше, чем дальше цель: под куполом относит дальше
+		local reach = height * FREEFALL_STEER / FREEFALL_SPEED
+		if not open and (height < MIN_OPEN_HEIGHT or way.Magnitude > reach) then
+			open = true
+			char:SetAttribute("DeployState", "parachute")
+			Parachute.attach(char, Catalog.Chutes[rng:NextInteger(1, #Catalog.Chutes)].id)
+		end
+		local steer = open and CHUTE_STEER or FREEFALL_STEER
+		local side = way.Magnitude > 1 and way.Unit * math.min(steer, way.Magnitude * 2) or Vector3.zero
+		root.AssemblyLinearVelocity = side + Vector3.new(0, math.max(root.AssemblyLinearVelocity.Y, open and -CHUTE_FALL or -FREEFALL_SPEED), 0)
+		if way.Magnitude > 3 then bot.align.CFrame = CFrame.lookAt(Vector3.zero, way) end
+	end
+	fallAnim:Stop(0.2)
+	Parachute.detach(char)
+	bot.align.Enabled = false
+	char:SetAttribute("DeployState", "landed")
+	bot.checkAt, bot.checkPos = os.clock(), root.Position
+	return valid()
+end
+
 ---------------------------------------------------------------- появление
 local function spawnBot(name, squad, pos, spots, gen, options)
 	local char = getTemplate():Clone()
@@ -363,7 +454,7 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	local root = char:FindFirstChild("HumanoidRootPart")
 	hum.DisplayName = "БОТ " .. name
-	hum.NameDisplayDistance = 40
+	hum.NameDisplayDistance = NAME_DISTANCE
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.WalkSpeed = WALK_SPEED
 
@@ -379,6 +470,7 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 
 	char:PivotTo(CFrame.new(pos + Vector3.new(0, 3, 0)))
 	char.Parent = workspace -- именно сюда: гранаты ищут цели среди детей workspace
+	char:SetAttribute("DeployState", "landed")
 	pcall(function() root:SetNetworkOwner(nil) end)
 
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
@@ -387,7 +479,7 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 	if tool then loadAnim(animator, ANIMS.hold, Enum.AnimationPriority.Action):Play() end
 
 	local bot = {
-		char = char, hum = hum, root = root, head = char:FindFirstChild("Head"), squad = squad, tool = tool, align = align,
+		char = char, hum = hum, animator = animator, root = root, head = char:FindFirstChild("Head"), squad = squad, tool = tool, align = align,
 		runAnim = loadAnim(animator, ANIMS.run, Enum.AnimationPriority.Movement), moving = false,
 		goal = nil, route = nil, step = 1, planAt = 0, checkAt = os.clock(), checkPos = pos,
 		strafeAt = 0, shootAt = 0, target = nil,
@@ -416,18 +508,24 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 	char.AncestryChanged:Connect(function()
 		if not char:IsDescendantOf(workspace) then alive[char] = nil end -- например, провалился под карту
 	end)
-	task.spawn(think, bot, spots, gen)
+	task.spawn(function()
+		if options.fromPlane and not dropIn(bot, pos, gen) then return end
+		think(bot, spots, gen)
+	end)
 end
 
 -- count ботов, номера отрядов начинаются с firstSquad. Возвращает, сколько реально появилось.
--- options (необязательно): spots — где появляться и ходить, respawn — через сколько секунд возвращаться после смерти,
+-- options (необязательно): fromPlane — прыгать из самолёта, spots — где появляться и ходить, respawn — через сколько секунд возвращаться после смерти,
 -- wanted() — сколько ботов сейчас нужно (лишние не возвращаются).
 function Bots.start(count, firstSquad, options)
 	options = options or {}
 	Bots.clear()
 	local gen = generation
 	if count <= 0 or not getTemplate() or generation ~= gen then return 0 end
-	local spots = options.spots and table.clone(options.spots) or workspace.Map.LootSpots:GetChildren()
+	local spots = {}
+	for _, s in options.spots or workspace.Map.LootSpots:GetChildren() do
+		if not s:GetAttribute("Wild") then table.insert(spots, s) end -- в глухом лесу боты никого не встретят
+	end
 	if #spots == 0 then return 0 end
 
 	rng:Shuffle(spots)
