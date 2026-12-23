@@ -29,6 +29,7 @@ local THINK = 0.2              -- как часто бот думает, сек
 local WALK_SPEED = 14
 local NAME_DISTANCE = 40       -- с какого расстояния видно имя
 local MIN_SPAWN_GAP = 60       -- минимум между ботами на старте
+local PLACE_RADIUS = 90        -- насколько далеко от ящика снабжения ещё считается тем же местом
 
 -- прыжок из самолёта: скорости как у игрока (DeployClient)
 local FREEFALL_SPEED, FREEFALL_STEER = 90, 70
@@ -514,6 +515,30 @@ local function spawnBot(name, squad, pos, spots, gen, options)
 	end)
 end
 
+-- в городе точек больше всего, поэтому без этого почти все боты прыгали бы туда:
+-- каждый второй летит в одно из мест за городом (Map.Places), остальные куда попало
+local function spreadOut(spots)
+	local folder = workspace.Map:FindFirstChild("Places")
+	local groups = {}
+	for _, place in folder and folder:GetChildren() or {} do
+		local mark = place:FindFirstChild("SupplySpot", true)
+		local group = {}
+		for _, s in mark and spots or {} do
+			if flat(s.Position - mark.Position).Magnitude < PLACE_RADIUS then table.insert(group, s) end
+		end
+		if #group > 0 then table.insert(groups, group) end
+	end
+	if #groups == 0 then return spots end
+	rng:Shuffle(groups)
+	local out = {}
+	for i, s in spots do
+		local group = groups[(i - 1) % #groups + 1]
+		table.insert(out, group[rng:NextInteger(1, #group)])
+		table.insert(out, s)
+	end
+	return out
+end
+
 -- count ботов, номера отрядов начинаются с firstSquad. Возвращает, сколько реально появилось.
 -- options (необязательно): fromPlane — прыгать из самолёта, spots — где появляться и ходить, respawn — через сколько секунд возвращаться после смерти,
 -- wanted() — сколько ботов сейчас нужно (лишние не возвращаются).
@@ -529,9 +554,10 @@ function Bots.start(count, firstSquad, options)
 	if #spots == 0 then return 0 end
 
 	rng:Shuffle(spots)
+	local order = options.fromPlane and spreadOut(spots) or spots
 	local places = {}
 	for _, gap in { MIN_SPAWN_GAP, 0 } do -- сначала вразброс, а если не влезли, то как получится
-		for _, spot in spots do
+		for _, spot in order do
 			if #places >= count then break end
 			local free = table.find(places, spot.Position) == nil
 			for _, p in places do

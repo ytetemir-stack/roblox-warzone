@@ -13,20 +13,30 @@ local dropEvent = RS:WaitForChild("DropEvent")
 local Parachute = require(script.Parent:WaitForChild("Parachute"))
 
 local HEIGHT = 380                              -- высота полёта
-local START = Vector3.new(-700, HEIGHT, -230)   -- откуда летит (над краем карты)
-local FINISH = Vector3.new(700, HEIGHT, 230)    -- куда летит
+local ROUTE = 1470                              -- длина маршрута, середина — рядом с центром карты
+local ROUTE_SPREAD = 200                        -- насколько далеко от центра карты может пройти маршрут
 local SPEED = 70                                -- скорость самолёта (пролёт ~21 сек)
 local CUT_LOW = 45                              -- если оторвать парашют ниже, это обычное падение с уроном
 local EJECT_BEFORE_END = 250                    -- за столько до конца маршрута всех выкидывает (чтобы приземлились на карте)
 
-local dir = (FINISH - START).Unit
-local length = (FINISH - START).Magnitude
+-- каждый матч самолёт летит с новой стороны
+local rng = Random.new()
+local start, dir
+local length = ROUTE
+local function newRoute()
+	local a = rng:NextNumber(0, 2 * math.pi)
+	dir = Vector3.new(math.cos(a), 0, math.sin(a))
+	local side = Vector3.new(-dir.Z, 0, dir.X) * rng:NextNumber(-ROUTE_SPREAD, ROUTE_SPREAD)
+	start = Vector3.new(0, HEIGHT, 0) + side - dir * ROUTE / 2
+end
+newRoute()
 local t0 = os.clock()
 local flying = false
 local PARK = CFrame.new(0, 5000, 0) -- когда матча нет, самолёт спрятан высоко в небе
 
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
 	if workspace:GetAttribute("MatchState") == "drop" then
+		newRoute()
 		t0 = os.clock()
 		flying = true
 	end
@@ -72,7 +82,7 @@ plane.Parent = workspace
 local passengers = {}
 
 local function planeCFrame(progress)
-	local pos = START + dir * progress
+	local pos = start + dir * progress
 	return CFrame.lookAt(pos, pos + dir)
 end
 

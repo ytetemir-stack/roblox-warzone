@@ -20,7 +20,7 @@ local MAX_WEAPONS = 2
 local MAX_PLATES = 8
 local MAX_GRENADES = 3
 local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
-local SUPPLY_CHANCE = 0.7   -- шанс, что на своём месте стоит ящик снабжения
+local SUPPLY_CHANCE = 0.5   -- один ящик снабжения в каждом месте есть всегда, остальные с таким шансом
 local SUPPLY_WEAPONS = { "LMG", "Sniper", "DMR", "Rifle" }
 
 -- вес = как часто выпадает
@@ -311,7 +311,7 @@ pickup = function(player, m)
 			ok = true
 		end
 	elseif kind == "crate" then
-		-- содержимое ложится на место ящика; патроны и броня сразу подберутся сами
+		-- содержимое ложится на место ящика; патроны и броня подберутся сами, если подойти
 		local floor = m.PrimaryPart.Position - Vector3.new(0, 0.1, 0)
 		local pool = {}
 		for _, w in SUPPLY_WEAPONS do
@@ -417,10 +417,17 @@ local function spawnAll()
 	local crates = 0
 	local places = workspace.Map:FindFirstChild("Places")
 	if places and workspace:GetAttribute("MatchMode") ~= "Rush" then -- «Заруба» идёт в городе, ящики там ни к чему
-		for _, spot in places:GetDescendants() do
-			if spot.Name == "SupplySpot" and rng:NextNumber() < SUPPLY_CHANCE then
-				spawnLoot("crate", nil, spot.Position)
-				crates += 1
+		for _, place in places:GetChildren() do
+			local free = {}
+			for _, spot in place:GetDescendants() do
+				if spot.Name == "SupplySpot" then table.insert(free, spot) end
+			end
+			rng:Shuffle(free)
+			for i, spot in free do
+				if i == 1 or rng:NextNumber() < SUPPLY_CHANCE then
+					spawnLoot("crate", nil, spot.Position)
+					crates += 1
+				end
 			end
 		end
 	end
