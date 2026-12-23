@@ -14,6 +14,7 @@ local Profiles = require(script.Parent:WaitForChild("Profiles"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Rush = require(script.Parent:WaitForChild("Rush"))
+local Friends = require(script.Parent:WaitForChild("Friends"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local lobby = workspace:WaitForChild("Lobby")
 
@@ -105,6 +106,7 @@ local function reward(player, won, placement)
 	local botKills = math.min(player:GetAttribute("BotKills") or 0, kills)
 	local winCredits = playerSquads > 1 and CREDITS_WIN or CREDITS_BOT_WIN
 	local credits = CREDITS_PLAY + (kills - botKills) * CREDITS_KILL + botKills * CREDITS_BOT_KILL + (won and winCredits or 0)
+	credits = Friends.boost(player, credits, matchPlayers)
 	Profiles.addCredits(player, credits)
 	Profiles.addStat(player, "kills", kills)
 	Profiles.addStat(player, "matches", 1)
@@ -180,18 +182,19 @@ local function startMatch(mode)
 	local id = (workspace:GetAttribute("MatchId") or 0) + 1
 	matchPlayers = {}
 	matchMode = mode
-	local squads = 0
-	for i, p in list do
-		local sq = math.ceil(i / size)
-		squads = math.max(squads, sq)
-		p:SetAttribute("Queue", nil)
-		p:SetAttribute("InMatch", true)
-		p:SetAttribute("Squad", sq)
-		p:SetAttribute("SquadSize", size)
-		p:SetAttribute("Kills", 0)
-		p:SetAttribute("BotKills", 0)
-		p:SetAttribute("DropPending", true)
-		matchPlayers[p] = { squad = sq, alive = true }
+	local groups = Friends.squads(list, size)
+	local squads = #groups
+	for sq, members in groups do
+		for _, p in members do
+			p:SetAttribute("Queue", nil)
+			p:SetAttribute("InMatch", true)
+			p:SetAttribute("Squad", sq)
+			p:SetAttribute("SquadSize", size)
+			p:SetAttribute("Kills", 0)
+			p:SetAttribute("BotKills", 0)
+			p:SetAttribute("DropPending", true)
+			matchPlayers[p] = { squad = sq, alive = true }
+		end
 	end
 	playerSquads = squads
 	squads += Bots.start(math.max(0, FILL_SQUADS - squads), squads + 1)

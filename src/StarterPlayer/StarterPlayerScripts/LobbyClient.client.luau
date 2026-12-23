@@ -6,6 +6,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local SocialService = game:GetService("SocialService")
 
 local player = Players.LocalPlayer
 local Catalog = require(RS:WaitForChild("ShopCatalog"))
@@ -55,6 +56,22 @@ local coin = new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fr
 corner(coin, 10)
 text(coin, { Size = UDim2.fromScale(1, 1), Text = "К", TextSize = 13, Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(90, 60, 10) })
 local creditsLabel = text(credits, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -46, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 20, Font = Enum.Font.GothamBlack, Text = "0" })
+
+-- позвать друга: стандартное окно приглашения Роблокса. Прибавку за игру с другом считает модуль Friends
+local invite = new("TextButton", {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 1, -144), Size = UDim2.fromOffset(210, 40),
+	BackgroundColor3 = Color3.fromRGB(60, 125, 225), Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = Color3.new(1, 1, 1),
+	Text = "ПОЗВАТЬ ДРУГА: +20%",
+}, gui)
+corner(invite, 8)
+local canInvite = false
+task.spawn(function()
+	local ok, yes = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	canInvite = ok and yes
+end)
+invite.Activated:Connect(function()
+	pcall(SocialService.PromptGameInvite, SocialService, player)
+end)
 
 local hint = text(gui, {
 	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(700, 22),
@@ -338,6 +355,7 @@ local markers = new("Folder", { Name = "SquadMarkers" }, gui)
 local phone = Controls.fitPhone(gui, 0.65)
 if phone then
 	credits.Position = UDim2.new(1, -24, 0, 12)
+	invite.Position, invite.Size = UDim2.new(1, -24, 0, 60), UDim2.fromOffset(210, 52)
 	play.Position, play.Size, play.TextSize = UDim2.new(0.5, 0, 1, -24), UDim2.fromOffset(320, 64), 26
 	shop.AnchorPoint, shop.Position = Vector2.new(1, 0.5), UDim2.new(1, -24, 0.5, 26)
 	new("UIScale", { Scale = 1.2 }, shop)
@@ -418,6 +436,7 @@ RunService.RenderStepped:Connect(function(dt)
 	updatePlay()
 	if phone and shopKind then panel.Visible, play.Visible = false, false end -- магазин занимает пол-экрана
 	credits.Visible = not inMatch
+	invite.Visible = canInvite and not inMatch and shopKind == nil
 	hint.Visible = not inMatch
 	creditsLabel.Text = tostring(player:GetAttribute("Credits") or 0) .. "  КРЕДИТОВ"
 

@@ -11,6 +11,7 @@ local SS = game:GetService("ServerStorage")
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Friends = require(script.Parent:WaitForChild("Friends"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 
 local DURATION = 5 * 60
@@ -205,6 +206,7 @@ local function reward(player, place, total)
 	local credits, xp = 0, 0
 	if info and os.clock() - info.joined >= MIN_TIME then
 		credits = CREDITS_PLAY + (kills - botKills) * CREDITS_KILL + botKills * CREDITS_BOT_KILL + (won and CREDITS_WIN or 0)
+		credits = Friends.boost(player, credits, fighters)
 		Profiles.addCredits(player, credits)
 		Profiles.addStat(player, "kills", kills)
 		Profiles.addStat(player, "matches", 1)

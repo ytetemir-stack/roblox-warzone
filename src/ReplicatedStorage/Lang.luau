@@ -57,6 +57,7 @@ local EXACT = {
 	-- подсказки новичку
 	["Нажми ИГРАТЬ или встань в зелёный круг СОЛО"] = "Tap PLAY or step into the green SOLO circle",
 	["Нажми F или встань в зелёный круг СОЛО, чтобы начать матч"] = "Press F or step into the green SOLO circle to start a match",
+	["ПОЗВАТЬ ДРУГА: +20%"] = "INVITE A FRIEND: +20%",
 	["ОТМЕНА"] = "CANCEL", ["[F]  ОТМЕНА"] = "[F]  CANCEL",
 	["Ты в газе! Беги к кругу на миникарте"] = "You're in the gas! Run to the circle on the minimap",
 	["Броня пробита: жми БРОНЯ"] = "Armor damaged: tap ARMOR", ["Броня пробита: жми 4, чтобы вставить пластину"] = "Armor damaged: press 4 to insert a plate",
