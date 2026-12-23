@@ -76,10 +76,29 @@ local function spawnPoint(player)
 end
 
 ---------------------------------------------------------------- игроки
+local spawnPart = Instance.new("SpawnLocation")
+spawnPart.Name = "RushSpawn"
+spawnPart.Size = Vector3.new(1, 0.2, 1)
+spawnPart.Anchored = true
+spawnPart.Transparency = 1
+spawnPart.CanCollide, spawnPart.CanTouch, spawnPart.CanQuery = false, false, false
+spawnPart.Duration = 0
+spawnPart.Neutral = false
+spawnPart.Parent = workspace
+
 local function respawn(player)
-	if not player.Parent then return end
+	if not player.Parent or not fighters[player] then return end
 	pcall(function() player:RequestStreamAroundAsync(center, 5) end)
-	if player.Parent then player:LoadCharacter() end
+	if not player.Parent or not fighters[player] then return end
+	-- появляемся сразу в бою: перенос из лобби заставлял клиента загружать персонажа дважды
+	local point = spawnPoint(player)
+	spawnPart.CFrame = CFrame.new(point - Vector3.new(0, 1.4, 0))
+	spawnPart.Neutral = true
+	player.RespawnLocation = spawnPart
+	fighters[player].point = point
+	player:LoadCharacter()
+	player.RespawnLocation = nil
+	spawnPart.Neutral = false -- чтобы на этой точке не появлялись те, кто в лобби
 end
 
 local function giveGun(player, char)
@@ -110,12 +129,13 @@ local function onCharacter(player, char)
 		if active and not ending and fighters[player] == info and player.Character == char then respawn(player) end
 	end)
 
-	task.wait() -- движок сначала ставит персонажа на точку в лобби
+	task.wait()
 	if not (active and fighters[player]) or not char.Parent then return end
 	local shield = Instance.new("ForceField")
 	shield.Parent = char
 	game:GetService("Debris"):AddItem(shield, SHIELD)
-	char:PivotTo(CFrame.new(spawnPoint(player) + Vector3.new(0, 3, 0)))
+	local point = fighters[player].point or spawnPoint(player)
+	if (char:GetPivot().Position - point).Magnitude > 20 then char:PivotTo(CFrame.new(point + Vector3.new(0, 3, 0))) end
 	giveGun(player, char)
 end
 

@@ -71,6 +71,7 @@ local function itemName(kind, id)
 end
 
 local pickup -- объявлена ниже
+local AUTO_PICKUP = 5     -- на каком расстоянии патроны и броня подбираются сами
 local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
 ---------------------------------------------------------------- предмет на земле
@@ -302,6 +303,23 @@ pickupEvent.OnServerEvent:Connect(function(player, m)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root or (root.Position - m.PrimaryPart.Position).Magnitude > 12 then return end
 	pickup(player, m)
+end)
+
+-- патроны, пластины и гранаты подбираются сами, если пройти рядом; на E берут только стволы
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		for _, player in Players:GetPlayers() do
+			local root = player:GetAttribute("InMatch") and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				for _, m in lootFolder:GetChildren() do
+					if m:GetAttribute("Kind") ~= "weapon" and m.PrimaryPart and (m.PrimaryPart.Position - root.Position).Magnitude < AUTO_PICKUP then
+						pickup(player, m)
+					end
+				end
+			end
+		end
+	end
 end)
 
 ---------------------------------------------------------------- выпадение лута при смерти

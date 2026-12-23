@@ -93,7 +93,7 @@ while (player:GetAttribute("Matches") or 0) < TUTORIAL_MATCHES do
 			if not player:GetAttribute("Queue") and workspace:GetAttribute("MatchState") == "lobby" then
 				hint, guide = Controls.isTouch() and "Нажми ИГРАТЬ или встань в зелёный круг СОЛО" or "Нажми F или встань в зелёный круг СОЛО, чтобы начать матч", true
 			end
-		elseif char:GetAttribute("DeployState") == "landed" then
+		elseif char:GetAttribute("DeployState") == "landed" and workspace:GetAttribute("MatchState") ~= "ended" then
 			hint = currentHint(char, root)
 		end
 	end

@@ -346,7 +346,8 @@ RunService:BindToRenderStep("WeaponFX", Enum.RenderPriority.Camera.Value + 1, fu
 	local scoped = tool ~= nil and cfg("Scope", false) and adsAlpha > 0.85
 	scopeUI.Visible = scoped
 
-	if not vm then return end
+	local root = char:FindFirstChild("HumanoidRootPart") -- при возрождении приходит чуть позже персонажа
+	if not vm or not root then return end
 	if busy or scoped then
 		vm.Parent = nil
 		arms.Parent = nil
@@ -356,7 +357,7 @@ RunService:BindToRenderStep("WeaponFX", Enum.RenderPriority.Camera.Value + 1, fu
 	arms.Parent = camera
 
 	-- покачивание при ходьбе
-	local speed = Vector3.new(char.HumanoidRootPart.AssemblyLinearVelocity.X, 0, char.HumanoidRootPart.AssemblyLinearVelocity.Z).Magnitude
+	local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
 	local onGround = hum.FloorMaterial ~= Enum.Material.Air
 	if onGround and speed > 1 then bobT += dt * math.clamp(speed, 0, 24) * 0.55 end
 	local bobAmp = (onGround and math.clamp(speed / 16, 0, 1.4) or 0) * (1 - 0.85 * adsAlpha)

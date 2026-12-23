@@ -77,7 +77,7 @@ end
 refresh()
 
 ---------------------------------------------------------------- всплывашки: показываются по очереди
-local toast = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(440, 40), BackgroundTransparency = 0.2, BackgroundColor3 = BG, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, Visible = false })
+local toast = text(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -196), Size = UDim2.fromOffset(440, 40), BackgroundTransparency = 0.2, BackgroundColor3 = BG, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, Visible = false })
 corner(toast, 8)
 local queue, showing = {}, false
 local function push(message)
