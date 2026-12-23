@@ -66,7 +66,7 @@ local hint = text(gui, {
 local rangeEvent = RS:WaitForChild("RangeEvent")
 local Zones = require(RS:WaitForChild("LobbyZones"))
 local Controls = require(RS:WaitForChild("Controls"))
-local GUN_NAMES = { Rifle = "АВТОМАТ", SMG = "ПП", DMR = "ВИНТОВКУ", Pistol = "ПИСТОЛЕТ" }
+local GUN_NAMES = { Rifle = "АВТОМАТ", SMG = "ПП", DMR = "ВИНТОВКУ", Pistol = "ПИСТОЛЕТ", Shotgun = "ДРОБОВИК", Sniper = "СНАЙПЕРКУ", LMG = "ПУЛЕМЁТ" }
 local stands = {}
 local rackModel = lobby:WaitForChild("Range"):WaitForChild("Rack", 10)
 if rackModel then
@@ -332,8 +332,20 @@ local squadFrame = new("Frame", {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -150), Size = UDim2.fromOffset(300, 120),
 	BackgroundTransparency = 1, Visible = false,
 }, gui)
-new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom }, squadFrame)
+local squadList = new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom }, squadFrame)
 local markers = new("Folder", { Name = "SquadMarkers" }, gui)
+-- телефон: внизу джойстик и кнопки, поэтому всё переезжает наверх, а магазин открывается справа
+local phone = Controls.fitPhone(gui, 0.65)
+if phone then
+	credits.Position = UDim2.new(1, -24, 0, 12)
+	play.Position, play.Size, play.TextSize = UDim2.new(0.5, 0, 1, -24), UDim2.fromOffset(320, 64), 26
+	shop.AnchorPoint, shop.Position = Vector2.new(1, 0.5), UDim2.new(1, -24, 0.5, 26)
+	new("UIScale", { Scale = 1.2 }, shop)
+	squadFrame.AnchorPoint, squadFrame.Position = Vector2.zero, UDim2.fromOffset(230, 92)
+	squadList.VerticalAlignment = Enum.VerticalAlignment.Top
+	takePrompt.Size = UDim2.fromOffset(240, 56) -- чтобы попасть пальцем
+	hint.TextTransparency, hint.TextStrokeTransparency = 1, 1 -- про магазины говорят вывески
+end
 local mates = {} -- игроки, которые были со мной в отряде этого матча
 local lastMatch = nil
 
@@ -404,6 +416,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	panel.Visible = not inMatch
 	updatePlay()
+	if phone and shopKind then panel.Visible, play.Visible = false, false end -- магазин занимает пол-экрана
 	credits.Visible = not inMatch
 	hint.Visible = not inMatch
 	creditsLabel.Text = tostring(player:GetAttribute("Credits") or 0) .. "  КРЕДИТОВ"

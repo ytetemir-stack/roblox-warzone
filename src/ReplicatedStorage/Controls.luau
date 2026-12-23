@@ -24,4 +24,16 @@ function Controls.isTouch()
 	return UIS.PreferredInput == Enum.PreferredInput.Touch
 end
 
+-- Маленький экран (телефон): уменьшает весь ScreenGui и возвращает true, чтобы скрипт расставил панели
+-- так, чтобы они не лезли под пальцы и друг на друга. Отступы после этого тоже уменьшаются в scale раз.
+function Controls.fitPhone(gui, scale)
+	local camera = workspace.CurrentCamera
+	while camera.ViewportSize.Y <= 1 do task.wait() end
+	if not Controls.isTouch() or camera.ViewportSize.Y > 600 then return false end
+	local s = Instance.new("UIScale")
+	s.Scale = scale
+	s.Parent = gui
+	return true
+end
+
 return Controls

@@ -203,6 +203,12 @@ local outsideLabel = label(gui, {
 	TextStrokeTransparency = 0.2,
 })
 
+-- на телефоне карта меньше и ниже кнопок Роблокса
+if require(game:GetService("ReplicatedStorage"):WaitForChild("Controls")).fitPhone(gui, 0.55) then
+	mini.Position = UDim2.fromOffset(28, 108)
+	zoneLabel.Position = UDim2.fromOffset(28, 108 + SIZE + 6)
+	outsideLabel.Position = UDim2.new(0.5, 0, 0, 144)
+end
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function fmt(sec)

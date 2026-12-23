@@ -22,7 +22,7 @@ label.BackgroundColor3 = Color3.fromRGB(14, 16, 20)
 label.BackgroundTransparency = 0.25
 label.Font = Enum.Font.GothamBlack
 label.TextColor3 = Color3.new(1, 1, 1)
-label.TextSize = Controls.isTouch() and 15 or 19
+label.TextSize = 19
 label.Visible = false
 label.Parent = gui
 local pad = Instance.new("UIPadding")
@@ -30,6 +30,10 @@ pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
 pad.Parent = label
 local round = Instance.new("UICorner")
 round.Parent = label
+-- на телефоне в бою верх экрана занят картой, а справа кнопки: подсказка стоит под прицелом левее центра
+local phone = Controls.fitPhone(gui, 0.65)
+local LOBBY_PLACE = phone and UDim2.new(0.5, 0, 0, 66) or label.Position
+local MATCH_PLACE = phone and UDim2.fromScale(0.4, 0.56) or label.Position
 
 ---------------------------------------------------------------- дорожка к кругу
 local solo = workspace:WaitForChild("Lobby"):WaitForChild("Pads"):WaitForChild("Solo"):WaitForChild("Zone")
@@ -90,7 +94,7 @@ while (player:GetAttribute("Matches") or 0) < TUTORIAL_MATCHES do
 	local hint, guide = nil, false
 	if root then
 		if not player:GetAttribute("InMatch") then
-			if not player:GetAttribute("Queue") and workspace:GetAttribute("MatchState") == "lobby" then
+			if not player:GetAttribute("Queue") and not player:GetAttribute("ShopOpen") and workspace:GetAttribute("MatchState") == "lobby" then
 				hint, guide = Controls.isTouch() and "Нажми ИГРАТЬ или встань в зелёный круг СОЛО" or "Нажми F или встань в зелёный круг СОЛО, чтобы начать матч", true
 			end
 		elseif char:GetAttribute("DeployState") == "landed" and workspace:GetAttribute("MatchState") ~= "ended" then
@@ -100,6 +104,7 @@ while (player:GetAttribute("Matches") or 0) < TUTORIAL_MATCHES do
 	beam.Attachment0 = guide and root:FindFirstChild("RootRigAttachment") or nil
 	beam.Enabled = beam.Attachment0 ~= nil
 	label.Visible = hint ~= nil
+	label.Position = player:GetAttribute("InMatch") and MATCH_PLACE or LOBBY_PLACE
 	label.Text = hint or ""
 	task.wait(0.2)
 end

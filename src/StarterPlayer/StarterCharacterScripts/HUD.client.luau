@@ -421,13 +421,15 @@ script.Destroying:Connect(function()
 end)
 -- экран телефона маленький, а углы снизу заняты джойстиком и кнопками: уменьшаем HUD и убираем его из-под пальцев
 if Controls.isTouch() then
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0.65
-	scale.Parent = card
-	scale:Clone().Parent = wp
-	card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8)
-	insertBox.Position = UDim2.new(0.5, 0, 1, -70)
-	wp.AnchorPoint, wp.Position = Vector2.new(1, 0), UDim2.new(1, -24, 0, 66)
+	wp.AnchorPoint = Vector2.new(1, 0)
+	if Controls.fitPhone(gui, 0.65) then
+		card.Position = UDim2.new(0, 250, 1, -8) -- между джойстиком и кнопками
+		wp.Position = UDim2.new(1, -175, 0, 10)  -- левее счётчика убийств, над кнопками
+	else
+		card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8)
+		wp.Position = UDim2.new(1, -24, 0, 66)
+	end
+	insertBox.Position = UDim2.new(0.5, 0, 1, -100)
 end
 
 -- как только оказался на земле, достаём основное оружие
@@ -450,7 +452,7 @@ local aliveTimer = 0
 local shownInMatch = nil
 local function showCombat(inMatch)
 	wp.Visible = armsAllowed()
-	grenadeSlot.box.Visible = inMatch
+	grenadeSlot.box.Visible = inMatch and not Controls.isTouch() -- там число гранат стоит на кнопке
 	if inMatch == shownInMatch then return end
 	shownInMatch = inMatch
 	for _, part in { card, compass, compassMark, headingBox, killsLabel, aliveLabel } do part.Visible = inMatch end
@@ -510,7 +512,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	for i, slot in slots do
 		local t = list[i]
-		slot.box.Visible = t ~= nil
+		slot.box.Visible = t ~= nil and not Controls.isTouch() -- на телефоне ствол меняет кнопка СМЕНА
 		if t then
 			local active = t.Parent == char
 			slot.text.Text = t:GetAttribute("DisplayName") or t.Name

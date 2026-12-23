@@ -94,15 +94,30 @@ local combat = {
 	(button("СМЕНА", 200, 205, 52, press("swap"))),
 }
 local move = {
-	(button("ПРИСЕД", 275, 45, 52, press("crouch"))),
-	(button("ЛЕЧЬ", 335, 45, 46, press("prone"))),
+	(button("ПРИСЕД", 190, 45, 52, press("crouch"))),
+	(button("ЛЕЧЬ", 246, 45, 46, press("prone"))),
 }
-local sprint, sprintStroke = button("БЕГ", 275, 110, 52, press("sprint"))
-table.insert(move, sprint)
-local match = {
-	(button("БРОНЯ", 60, 250, 52, press("plate"))),
-	(button("ГРАНАТА", 130, 265, 52, press("grenade"))),
-}
+local sprint, sprintStroke = button("БЕГ", 262, 108, 52, press("sprint"))
+local plate = button("БРОНЯ", 60, 250, 52, press("plate"))
+local grenade = button("ГРАНАТА", 130, 265, 52, press("grenade"))
+local match = { plate, grenade }
+-- сколько осталось: цифра в углу кнопки
+local function badge(f)
+	local t = Instance.new("TextLabel")
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.Position = UDim2.fromScale(0.88, 0.14)
+	t.Size = UDim2.fromOffset(18, 18)
+	t.BackgroundColor3 = GOLD
+	t.Font = Enum.Font.GothamBlack
+	t.TextSize = 12
+	t.TextColor3 = DARK
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = t
+	t.Parent = f
+	return t
+end
+local plateCount, grenadeCount = badge(plate), badge(grenade)
 local deploy, _, deployText = button("ПРЫГНУТЬ", 150, 130, 100, press("deploy"))
 
 local function show(list, visible)
@@ -129,8 +144,13 @@ RunService.RenderStepped:Connect(function()
 
 	local ground = alive and not inAir
 	show(combat, ground and gun ~= nil and Zones.canShoot(player))
-	show(move, ground)
+	sprint.Visible = ground
+	show(move, ground and (inMatch or gun ~= nil)) -- в лобби на этом месте кнопка ИГРАТЬ
 	show(match, ground and inMatch)
+	if char then
+		plateCount.Text = tostring(char:GetAttribute("Plates") or 0)
+		grenadeCount.Text = tostring(char:GetAttribute("Grenades") or 0)
+	end
 	deploy.Visible = alive and (state == "plane" or state == "freefall" or canChute)
 	deployText.Text = state == "plane" and "ПРЫГНУТЬ" or "ПАРАШЮТ"
 	if deploy.Visible then fire.Visible = false end

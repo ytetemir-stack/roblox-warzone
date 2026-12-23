@@ -32,7 +32,9 @@ local function corner(o, r) make("UICorner", { CornerRadius = UDim.new(0, r) }, 
 ---------------------------------------------------------------- панель
 local panel = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(280, 218), BackgroundColor3 = BG, BackgroundTransparency = 0.25, Visible = false }, gui)
 corner(panel, 8)
-if Controls.isTouch() then make("UIScale", { Scale = 0.65 }, panel) end
+if Controls.fitPhone(gui, 0.65) then -- между верхними кнопками и джойстиком
+	panel.AnchorPoint, panel.Position = Vector2.zero, UDim2.fromOffset(24, 60)
+end
 local levelLabel = text(panel, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 22), Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = GOLD })
 local xpLabel = text(panel, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 22), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right })
 local barBg = make("Frame", { Position = UDim2.fromOffset(14, 38), Size = UDim2.new(1, -28, 0, 8), BackgroundColor3 = Color3.fromRGB(50, 52, 58), BorderSizePixel = 0 }, panel)

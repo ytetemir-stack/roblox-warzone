@@ -11,6 +11,7 @@ local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 200, 80)
 local BG = Color3.fromRGB(14, 16, 20)
 local ROW_HEIGHT = 24
+local topRows = 5 -- сколько лучших показываем
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "RushUI"
@@ -49,6 +50,14 @@ local layout = Instance.new("UIListLayout")
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = board
 
+-- на телефоне справа кнопки, поэтому таблица стоит рядом с миникартой
+if Controls.fitPhone(gui, 0.6) then
+	board.AnchorPoint = Vector2.zero
+	board.Position = UDim2.fromOffset(250, 99)
+	board.Size = UDim2.fromOffset(200, 0)
+	topRows = 3
+end
+
 local function redraw()
 	for _, c in board:GetChildren() do
 		if c:IsA("Frame") then c:Destroy() end
@@ -57,7 +66,7 @@ local function redraw()
 	if not ok then return end
 	for i, e in rows do
 		local mine = e.id == player.UserId
-		if e.place <= 5 or mine then -- своя строка видна всегда
+		if e.place <= topRows or mine then -- своя строка видна всегда
 			local row = Instance.new("Frame")
 			row.LayoutOrder = i
 			row.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)

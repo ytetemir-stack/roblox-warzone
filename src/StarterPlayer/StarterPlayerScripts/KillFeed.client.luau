@@ -30,6 +30,13 @@ layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 layout.Padding = UDim.new(0, 4)
 layout.Parent = feed
 
+-- на телефоне справа кнопки, поэтому лента стоит рядом с миникартой
+if require(RS:WaitForChild("Controls")).fitPhone(gui, 0.65) then
+	feed.AnchorPoint = Vector2.zero
+	feed.Position = UDim2.fromOffset(230, 210)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+end
+
 local streakLabel = Instance.new("TextLabel")
 streakLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 streakLabel.Position = UDim2.fromScale(0.5, 0.3)
