@@ -466,6 +466,13 @@ function Bots.addAlive(squads)
 	return n
 end
 
+-- модели живых ботов: за ними можно наблюдать из лобби
+function Bots.characters()
+	local list = {}
+	for char in alive do table.insert(list, char) end
+	return list
+end
+
 function Bots.positions()
 	local list = {}
 	for char in alive do table.insert(list, char:GetPivot().Position) end

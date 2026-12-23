@@ -54,7 +54,7 @@ local streakLabel = text(panel, { Position = UDim2.fromOffset(14, 196), Size = U
 
 local function refresh()
 	local level = player:GetAttribute("Level")
-	panel.Visible = level ~= nil and not player:GetAttribute("InMatch") and not player:GetAttribute("ShopOpen")
+	panel.Visible = level ~= nil and not player:GetAttribute("InMatch") and not player:GetAttribute("ShopOpen") and not player:GetAttribute("Spectating")
 	if not level then return end
 	local xp, need = player:GetAttribute("XP") or 0, player:GetAttribute("XPNeed") or 1
 	levelLabel.Text = "УРОВЕНЬ " .. level
@@ -73,7 +73,7 @@ local function refresh()
 		end
 	end
 end
-for _, a in { "Level", "XP", "XPNeed", "Streak", "Quests", "InMatch", "ShopOpen" } do
+for _, a in { "Level", "XP", "XPNeed", "Streak", "Quests", "InMatch", "ShopOpen", "Spectating" } do
 	player:GetAttributeChangedSignal(a):Connect(refresh)
 end
 refresh()

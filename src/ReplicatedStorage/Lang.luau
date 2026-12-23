@@ -57,6 +57,7 @@ local EXACT = {
 	-- подсказки новичку
 	["Нажми ИГРАТЬ или встань в зелёный круг СОЛО"] = "Tap PLAY or step into the green SOLO circle",
 	["Нажми F или встань в зелёный круг СОЛО, чтобы начать матч"] = "Press F or step into the green SOLO circle to start a match",
+	["СМОТРЕТЬ БОЙ"] = "WATCH", ["[V]  СМОТРЕТЬ БОЙ"] = "[V]  WATCH", ["ХВАТИТ СМОТРЕТЬ"] = "STOP", ["[V]  ХВАТИТ СМОТРЕТЬ"] = "[V]  STOP", ["ДРУГОЙ БОЕЦ"] = "NEXT", ["[B]  ДРУГОЙ БОЕЦ"] = "[B]  NEXT",
 	["ПОЗВАТЬ ДРУГА: +20%"] = "INVITE A FRIEND: +20%",
 	["ОТМЕНА"] = "CANCEL", ["[F]  ОТМЕНА"] = "[F]  CANCEL",
 	["Ты в газе! Беги к кругу на миникарте"] = "You're in the gas! Run to the circle on the minimap",
@@ -107,6 +108,8 @@ local PATTERNS = {
 	{ "^(.*)ИГРАТЬ: (.+)$", "%1PLAY: %2" },
 	{ "^(.+)  (<font[^>]*>►</font>)  (.+)$", "%1  %2  %3" },
 	{ "^БОТ (.+)$", "BOT %1" },
+	{ "^СМОТРИШЬ: БОТ (.+)$", "WATCHING: BOT %1" },
+	{ "^СМОТРИШЬ: (.+)$", "WATCHING: %1" },
 	{ "^(%d+%. )БОТ (.+)$", "%1BOT %2" },
 }
 

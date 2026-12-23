@@ -437,7 +437,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if phone and shopKind then panel.Visible, play.Visible = false, false end -- магазин занимает пол-экрана
 	credits.Visible = not inMatch
 	invite.Visible = canInvite and not inMatch and shopKind == nil
-	hint.Visible = not inMatch
+	hint.Visible = not inMatch and not player:GetAttribute("Spectating")
 	creditsLabel.Text = tostring(player:GetAttribute("Credits") or 0) .. "  КРЕДИТОВ"
 
 	if not inMatch then
