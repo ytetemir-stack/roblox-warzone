@@ -3,9 +3,10 @@
 -- Формы (SHAPES), координаты: x вперёд по стволу, y вверх:
 --   ex   — цвет, толщина, скругление, сдвиг вбок, контур { x, y, x, y, ... }
 --   cyl  — цвет, x начала, x конца, высота, радиус, радиус на конце, скругление, сдвиг вбок
---   ball — цвет, радиус, x, y;  ring — цвет, радиус, толщина, x, y, стоит ли вдоль ствола (1) или лежит (0)
+--   ball — цвет, радиус, x, y, сдвиг вбок;  ring — цвет, радиус, толщина, x, y, стоит ли вдоль ствола (1) или лежит (0)
 --   body — цвет, высота, сдвиг вбок, профиль { x, радиус, x, радиус, ... }
 --   turn — цвет, профиль { y, радиус, ... }, число волн по краю, глубина волн, свисание (ёлки)
+--   slab — цвет, низ, верх, контур сверху { x, вбок, ... }, насколько контур уже внизу (палубы, корпус корабля)
 --   roll = угол, around = высота: повернуть форму вокруг продольной оси на этой высоте (так выгнут купол парашюта)
 local GunBuilder = {}
 
@@ -469,7 +470,34 @@ local function turn(mesh, profile, waves, depth, drop)
 	end
 end
 
+-- плита по контуру сверху; понизу контур сдвинут внутрь на taper
+local function slab(mesh, y0, y1, flat, taper)
+	local outline, area = {}, 0
+	for i = 1, #flat, 2 do table.insert(outline, { flat[i], flat[i + 1] }) end
+	for i, p in outline do
+		local q = outline[i % #outline + 1]
+		area += p[1] * q[2] - q[1] * p[2]
+	end
+	if area < 0 then
+		local back = {}
+		for i = #outline, 1, -1 do table.insert(back, outline[i]) end
+		outline = back
+	end
+	local low, high = {}, {}
+	for i, p in (taper > 0 and shrink(outline, taper) or outline) do low[i] = add(mesh, p[1], p[2], y0) end
+	for i, p in outline do high[i] = add(mesh, p[1], p[2], y1) end
+	for i = 1, #outline do
+		local j = i % #outline + 1
+		quad(mesh, low[i], high[i], high[j], low[j])
+	end
+	for _, t in triangulate(outline) do
+		table.insert(mesh.tris, { high[t[1]], high[t[3]], high[t[2]] })
+		table.insert(mesh.tris, { low[t[1]], low[t[2]], low[t[3]] })
+	end
+end
+
 local MAKE = {
+	slab = function(mesh, s) slab(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	turn = function(mesh, s) turn(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	ex = function(mesh, s) extrude(mesh, s[3], s[4], s[5], s[6]) end,
 	cyl = function(mesh, s)
@@ -486,7 +514,7 @@ local MAKE = {
 			local a = i / 12 * math.pi
 			table.insert(profile, { s[4] - math.cos(a) * s[3], math.sin(a) * s[3] })
 		end
-		lathe(mesh, profile, s[5], 0)
+		lathe(mesh, profile, s[5], s[6] or 0)
 	end,
 	body = function(mesh, s)
 		local profile = {}

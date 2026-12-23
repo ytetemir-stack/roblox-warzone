@@ -4,6 +4,7 @@
 --   патроны  — запас для всех твоих стволов
 --   пластины — максимум 8 в кармане
 --   гранаты  — максимум 3
+--   ящик снабжения — стоит только в местах за городом (точки SupplySpot в Map.Places), внутри мощный ствол, броня, патроны и граната
 -- Когда игрок умирает, его оружие, патроны и пластины выпадают на землю.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -19,6 +20,8 @@ local MAX_WEAPONS = 2
 local MAX_PLATES = 8
 local MAX_GRENADES = 3
 local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
+local SUPPLY_CHANCE = 0.7   -- шанс, что на своём месте стоит ящик снабжения
+local SUPPLY_WEAPONS = { "LMG", "Sniper", "DMR", "Rifle" }
 
 -- вес = как часто выпадает
 local LOOT_TABLE = {
@@ -39,6 +42,7 @@ local COLORS = {
 	ammo = Color3.fromRGB(210, 210, 210),
 	plate = Color3.fromRGB(120, 190, 255),
 	grenade = Color3.fromRGB(120, 220, 120),
+	crate = Color3.fromRGB(255, 110, 40),
 }
 
 local lootFolder = workspace:FindFirstChild("Loot") or Instance.new("Folder")
@@ -67,7 +71,7 @@ local function itemName(kind, id)
 		local t = weaponsFolder:FindFirstChild(id)
 		return t and t:GetAttribute("DisplayName") or id
 	end
-	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА" })[kind] or kind
+	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА", crate = "ЯЩИК СНАБЖЕНИЯ" })[kind] or kind
 end
 
 local pickup -- объявлена ниже
@@ -75,7 +79,7 @@ local AUTO_PICKUP = 5     -- на каком расстоянии патроны
 local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
 ---------------------------------------------------------------- предмет на земле
-local LOOT_MODELS = { ammo = "Ammo", plate = "Plate", grenade = "Grenade" } -- имена в ReplicatedStorage.LootModels
+local LOOT_MODELS = { ammo = "Ammo", plate = "Plate", grenade = "Grenade", crate = "Crate" } -- имена в ReplicatedStorage.LootModels
 
 -- кладёт на землю модель предмета (только вид, без столкновений)
 local function addLook(model, cf, parent)
@@ -125,6 +129,9 @@ local function spawnLoot(kind, id, pos)
 		item.Size = Vector3.new(1.8, 2.2, 0.35)
 		item.Color = Color3.fromRGB(90, 150, 210)
 		item.CFrame = CFrame.new(pos + Vector3.new(0, -0.35, 0)) * CFrame.Angles(math.rad(-15), rng:NextNumber(0, 6.28), 0)
+	elseif kind == "crate" then
+		item.Size = Vector3.new(5, 3.2, 3.8)
+		item.CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
 	else
 		item.Shape = Enum.PartType.Ball
 		item.Size = Vector3.new(0.9, 0.9, 0.9)
@@ -140,11 +147,25 @@ local function spawnLoot(kind, id, pos)
 	end
 	item.Parent = m
 
+	if kind == "crate" then -- столб света: ящик видно из самолёта
+		local beam = Instance.new("Part")
+		beam.Name = "Beam"
+		beam.Shape = Enum.PartType.Cylinder
+		beam.Size = Vector3.new(140, 1.6, 1.6)
+		beam.CFrame = CFrame.new(pos + Vector3.new(0, 71, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		beam.Anchored = true
+		beam.CanCollide, beam.CanQuery, beam.CanTouch, beam.CastShadow = false, false, false, false
+		beam.Material = Enum.Material.Neon
+		beam.Color = color
+		beam.Transparency = 0.65
+		beam.Parent = m
+	end
+
 	-- светящийся круг под предметом
 	local glow = Instance.new("Part")
 	glow.Name = "Glow"
 	glow.Shape = Enum.PartType.Cylinder
-	glow.Size = Vector3.new(0.05, 3, 3)
+	glow.Size = kind == "crate" and Vector3.new(0.05, 8, 8) or Vector3.new(0.05, 3, 3)
 	glow.CFrame = CFrame.new(pos + Vector3.new(0, -1.45, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	glow.Anchored = true
 	glow.CanCollide = false
@@ -164,8 +185,8 @@ local function spawnLoot(kind, id, pos)
 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(160, 20)
-	bb.StudsOffset = Vector3.new(0, 1.8, 0)
-	bb.MaxDistance = kind == "weapon" and 40 or 14 -- издалека подписан только ствол, иначе надписи налезают друг на друга
+	bb.StudsOffset = Vector3.new(0, kind == "crate" and 3 or 1.8, 0)
+	bb.MaxDistance = kind == "crate" and 80 or kind == "weapon" and 40 or 14 -- издалека подписан только ствол, иначе надписи налезают друг на друга
 	bb.LightInfluence = 0
 	bb.Parent = item
 	local label = Instance.new("TextLabel")
@@ -179,7 +200,7 @@ local function spawnLoot(kind, id, pos)
 	label.Parent = bb
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Подобрать"
+	prompt.ActionText = kind == "crate" and "Открыть" or "Подобрать"
 	prompt.ObjectText = itemName(kind, id)
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 9
@@ -289,6 +310,19 @@ pickup = function(player, m)
 			char:SetAttribute("Grenades", g + 1)
 			ok = true
 		end
+	elseif kind == "crate" then
+		-- содержимое ложится на место ящика; патроны и броня сразу подберутся сами
+		local floor = m.PrimaryPart.Position - Vector3.new(0, 0.1, 0)
+		local pool = {}
+		for _, w in SUPPLY_WEAPONS do
+			if weaponsFolder:FindFirstChild(w) then table.insert(pool, w) end
+		end
+		if #pool > 0 then spawnLoot("weapon", pool[rng:NextInteger(1, #pool)], floor) end
+		for i, item in { "plate", "plate", "ammo", "grenade" } do
+			local a = i / 4 * 2 * math.pi
+			spawnLoot(item, nil, floor + Vector3.new(math.cos(a) * 1.8, 0, math.sin(a) * 1.8))
+		end
+		ok = true
 	end
 	if ok then
 		m:Destroy()
@@ -313,7 +347,8 @@ task.spawn(function()
 			local root = player:GetAttribute("InMatch") and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			if root then
 				for _, m in lootFolder:GetChildren() do
-					if m:GetAttribute("Kind") ~= "weapon" and m.PrimaryPart and (m.PrimaryPart.Position - root.Position).Magnitude < AUTO_PICKUP then
+					local kind = m:GetAttribute("Kind")
+					if kind ~= "weapon" and kind ~= "crate" and m.PrimaryPart and (m.PrimaryPart.Position - root.Position).Magnitude < AUTO_PICKUP then
 						pickup(player, m)
 					end
 				end
@@ -379,7 +414,17 @@ local function spawnAll()
 		end
 		if i % 40 == 0 then task.wait() end
 	end
-	print("[Loot] разложено предметов: " .. spawned)
+	local crates = 0
+	local places = workspace.Map:FindFirstChild("Places")
+	if places and workspace:GetAttribute("MatchMode") ~= "Rush" then -- «Заруба» идёт в городе, ящики там ни к чему
+		for _, spot in places:GetDescendants() do
+			if spot.Name == "SupplySpot" and rng:NextNumber() < SUPPLY_CHANCE then
+				spawnLoot("crate", nil, spot.Position)
+				crates += 1
+			end
+		end
+	end
+	print("[Loot] разложено предметов: " .. spawned .. ", ящиков снабжения: " .. crates)
 end
 spawnAll()
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()

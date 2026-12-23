@@ -7,12 +7,14 @@ local LootSpotBuilder = {}
 
 local BUILDING = { House = 3, Cabin = 3, Apartment = 3, FishingHut = 1 }
 local PLACES = { -- центр и сколько точек нужно вокруг
-	{ at = Vector3.new(-340, 0, 440), count = 40 },
-	{ at = Vector3.new(380, 0, 460), count = 40 },
-	{ at = Vector3.new(380, 0, -450), count = 40 },
-	{ at = Vector3.new(-330, 0, -320), count = 40 },
+	{ at = Vector3.new(-340, 0, 320), count = 45 },
+	{ at = Vector3.new(370, 0, 340), count = 45 },
+	{ at = Vector3.new(380, 0, -340), count = 45 },
+	{ at = Vector3.new(-330, 0, -320), count = 45 },
+	{ at = Vector3.new(90, 0, -460), count = 25, radius = 80 },
+	{ at = Vector3.new(-426, 0, -56), count = 20, radius = 70 },
 }
-local PLACE_RADIUS = 150
+local PLACE_RADIUS = 120
 local WILD = 2       -- такие точки помечены атрибутом Wild: боты туда не ходят
 local EDGE = 600      -- дальше по обеим осям уже горы
 local GAP = 12        -- минимум между точками на улице
@@ -92,13 +94,13 @@ function LootSpotBuilder.fill(seed)
 	end
 
 	for _, place in PLACES do
-		local have = 0
+		local have, radius = 0, place.radius or PLACE_RADIUS
 		for _, p in positions do
-			if (flat(p) - place.at).Magnitude < PLACE_RADIUS then have += 1 end
+			if (flat(p) - place.at).Magnitude < radius then have += 1 end
 		end
 		for _ = 1, 600 do
 			if have >= place.count then break end
-			local a, r = rng:NextNumber(0, 2 * math.pi), PLACE_RADIUS * math.sqrt(rng:NextNumber())
+			local a, r = rng:NextNumber(0, 2 * math.pi), radius * math.sqrt(rng:NextNumber())
 			local pos = ground(place.at.X + math.cos(a) * r, place.at.Z + math.sin(a) * r)
 			if pos then
 				add(pos)
