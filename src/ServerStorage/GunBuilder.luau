@@ -574,7 +574,7 @@ function GunBuilder.build(name, length, toContent, fidelity)
 			low, high = low:Min(v), high:Max(v)
 		end
 	end
-	local scale = length / (high.Z - low.Z)
+	local scale = length and length / (high.Z - low.Z) or 1 -- без длины размеры как в SHAPES
 	local center = (low + high) / 2 * scale
 
 	local model = Instance.new("Model")

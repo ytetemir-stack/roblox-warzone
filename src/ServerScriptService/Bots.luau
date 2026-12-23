@@ -231,10 +231,13 @@ end
 
 local function planRoute(bot, goal)
 	bot.goal, bot.route, bot.step = goal, nil, 1
-	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
-	local ok = pcall(function() path:ComputeAsync(bot.root.Position, goal) end)
-	if ok and path.Status == Enum.PathStatus.Success then
-		bot.route = path:GetWaypoints()
+	for _, radius in { 2, 1 } do -- 1: узкие двери и комнаты с мебелью, широким путём туда не пройти
+		local path = PathfindingService:CreatePath({ AgentRadius = radius, AgentHeight = 5, AgentCanJump = true })
+		local ok = pcall(function() path:ComputeAsync(bot.root.Position, goal) end)
+		if ok and path.Status == Enum.PathStatus.Success then
+			bot.route = path:GetWaypoints()
+			return
+		end
 	end
 end
 
