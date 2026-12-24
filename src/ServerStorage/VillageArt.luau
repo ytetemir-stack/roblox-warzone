@@ -250,7 +250,7 @@ local function dressHouse(place, house, index, rng, lamps)
 	local shutters = ({ "WindowBlue", "WindowRed", "WindowGreen" })[index % 3 + 1]
 	local roofs, trims = {}, 0
 
-	-- сугробы вдоль стен. Перед (−Z) со входом: середина свободна
+	-- сугробы вдоль стен. Перед (−Z) со входом: середина свободна. Все сугробы ниже стада, иначе в них прячется лежащий игрок
 	for _, side in { { Vector3.zAxis, size.Z, size.X, false }, { -Vector3.zAxis, size.Z, size.X, true }, { Vector3.xAxis, size.X, size.Z, false }, { -Vector3.xAxis, size.X, size.Z, false } } do
 		local out, along, length = side[1], side[1]:Cross(Vector3.yAxis), side[3]
 		local count = math.max(math.round(length / 8), 1)
@@ -261,7 +261,7 @@ local function dressHouse(place, house, index, rng, lamps)
 			if not (side[4] and math.abs(t) < 8) then
 				local p = ground((cf * CFrame.new(out * side[2] / 2 + along * t)).Position)
 				if math.abs(p.Y - cf.Y) < 4 then
-					put(folder, "Drift" .. rng:NextInteger(1, 3), facing(p - Vector3.yAxis * 0.1, cf:VectorToWorldSpace(out)), Vector3.new(long / 10, rng:NextNumber(0.55, 1), rng:NextNumber(0.8, 1.25)))
+					put(folder, "Drift" .. rng:NextInteger(1, 3), facing(p - Vector3.yAxis * 0.1, cf:VectorToWorldSpace(out)), Vector3.new(long / 10, rng:NextNumber(0.25, 0.4), rng:NextNumber(0.8, 1.25)))
 				end
 			end
 		end
@@ -449,11 +449,11 @@ function VillageArt.dress(name, spec)
 	end
 	for _, e in spec.strings or {} do garland(group("String"), spec.top, e) end
 	for _, m in spec.mounds or {} do
-		put(group("Mound"), "Mound", CFrame.new(ground(Vector3.new(m[1], 0, m[2]))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Vector3.new(rng:NextNumber(0.8, 1.6), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.6, 1)))
+		put(group("Mound"), "Mound", CFrame.new(ground(Vector3.new(m[1], 0, m[2]))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Vector3.new(rng:NextNumber(0.8, 1.6), rng:NextNumber(0.35, 0.55), rng:NextNumber(0.6, 1)))
 	end
 	for _, p in spec.skirts or {} do
 		local look = p.CFrame.LookVector
-		put(group("Skirt"), "Mound", facing(ground(p.Position), look), Vector3.new(p.Size.X * 0.13 + 0.15, rng:NextNumber(0.6, 1), p.Size.Z * 0.13 + 0.15))
+		put(group("Skirt"), "Mound", facing(ground(p.Position), look), Vector3.new(p.Size.X * 0.13 + 0.15, rng:NextNumber(0.35, 0.55), p.Size.Z * 0.13 + 0.15))
 	end
 	for _, p in spec.roofs or {} do VillageArt.roof(group("Roof"), p, false) end
 	return folder
