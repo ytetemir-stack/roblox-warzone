@@ -84,7 +84,7 @@ end
 
 local function refresh()
 	local flakes, got = player:GetAttribute("Flakes") or 0, player:GetAttribute("FlakesGot") or 0
-	openText.Text = string.format("СНЕЖИНКИ: %d", flakes)
+	openText.Text = string.format("%sСНЕЖИНКИ: %d", Controls.isTouch() and "" or "[N]  ", flakes)
 	for i, card in cards do
 		local need = Track.REWARDS[i].need
 		card.state.Text = i <= got and "ПОЛУЧЕНО" or math.min(flakes, need) .. " / " .. need
@@ -118,6 +118,8 @@ RS:WaitForChild("HolidayEvent").OnClientEvent:Connect(function(kind, value)
 		local item = reward.kind and Catalog.find(reward.kind, reward.id)
 		gain.Text = item and string.format("НАГРАДА ИВЕНТА: %s", item.name) or string.format("НАГРАДА ИВЕНТА: +%d КРЕДИТОВ", reward.credits)
 		sum = 0
+	elseif kind == "held" then
+		gain.Text = string.format("ПОДАРОК: %d СНЕЖИНОК В КОНЦЕ БОЯ", value)
 	else
 		sum += value
 		gain.Text = string.format("+%d СНЕЖИНОК", sum)
@@ -134,6 +136,8 @@ while Track.active() do
 	timer.Text = Track.leftText()
 	open.Visible = not player:GetAttribute("InMatch") and not player:GetAttribute("ShopOpen") and not player:GetAttribute("Spectating")
 	if not open.Visible then panel.Visible = false end
+	player:SetAttribute("HolidayOpen", panel.Visible)
 	task.wait(0.2)
 end
+player:SetAttribute("HolidayOpen", false)
 gui:Destroy()

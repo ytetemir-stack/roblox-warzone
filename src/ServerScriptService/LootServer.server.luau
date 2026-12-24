@@ -17,7 +17,6 @@ local Ammo = require(script.Parent:WaitForChild("Ammo"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Holiday = require(script.Parent:WaitForChild("Holiday"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
-local HolidayTrack = require(RS:WaitForChild("HolidayTrack"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
 local weaponsFolder = SS:WaitForChild("Weapons")
 local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
@@ -341,7 +340,7 @@ pickup = function(player, m)
 			ok = true
 		end
 	elseif kind == "gift" then
-		Holiday.give(player, HolidayTrack.GIFT)
+		Holiday.gift(player)
 		ok = true
 	elseif kind == "crate" then
 		-- содержимое ложится на место ящика; патроны и броня подберутся сами, если подойти

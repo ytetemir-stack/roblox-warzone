@@ -112,7 +112,7 @@ while (player:GetAttribute("Matches") or 0) < TUTORIAL_MATCHES do
 	end
 	beam.Attachment0 = guide and root:FindFirstChild("RootRigAttachment") or nil
 	beam.Enabled = beam.Attachment0 ~= nil
-	label.Visible = hint ~= nil
+	label.Visible = hint ~= nil and not player:GetAttribute("HolidayOpen") and not player:GetAttribute("BannerOpen")
 	label.Position = player:GetAttribute("InMatch") and MATCH_PLACE or LOBBY_PLACE
 	label.Text = hint or ""
 	task.wait(0.2)

@@ -49,18 +49,32 @@ function Holiday.give(player, amount)
 	publish(player, h)
 end
 
+-- подарок с карты. В «Зарубе» снежинки приходят вместе с наградой за бой, иначе можно собирать подарки и сразу выходить
+local held = {} -- [player] = снежинки до конца боя
+function Holiday.gift(player)
+	if workspace:GetAttribute("MatchMode") ~= "Rush" then
+		Holiday.give(player, Track.GIFT)
+	elseif Track.active() then
+		held[player] = (held[player] or 0) + Track.GIFT
+		event:FireClient(player, "held", held[player])
+	end
+end
+
 -- info: kills, botKills, won
 function Holiday.matchDone(player, info)
 	local kills = (info.kills - info.botKills) * Track.KILL + info.botKills * Track.BOT_KILL
-	Holiday.give(player, Track.MATCH + math.min(kills, Track.KILLS_MAX) + (info.won and Track.WIN or 0))
+	Holiday.give(player, Track.MATCH + math.min(kills, Track.KILLS_MAX) + (info.won and Track.WIN or 0) + (held[player] or 0))
+	held[player] = nil
 end
 
 local function start(player)
+	player:GetAttributeChangedSignal("InMatch"):Connect(function() held[player] = nil end)
 	local h = dataOf(player)
 	if h then publish(player, h) end
 end
 Profiles.Loaded:Connect(start)
 for _, p in Players:GetPlayers() do start(p) end
+Players.PlayerRemoving:Connect(function(p) held[p] = nil end)
 
 ---------------------------------------------------------------- ёлка в лобби
 local function label(parent, y, size, color)

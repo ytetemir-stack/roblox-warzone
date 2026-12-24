@@ -296,10 +296,14 @@ local function showBanner(title, color, l1, l2, l3, seconds, rank)
 		bRank.Text = string.format("%s  ·  %s%d К РАНГУ", now.name, rank.delta < 0 and "−" or "+", math.abs(rank.delta))
 	end
 	banner.Visible = true
+	player:SetAttribute("BannerOpen", true) -- подсказка новичку подождёт
 	banner.Size = UDim2.fromOffset(560, 160)
 	TweenService:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(640, rank and 220 or 190) }):Play()
 	task.delay(seconds or 6, function()
-		if bannerToken == my then banner.Visible = false end
+		if bannerToken == my then
+			banner.Visible = false
+			player:SetAttribute("BannerOpen", false)
+		end
 	end)
 end
 
@@ -342,6 +346,7 @@ local play = new("TextButton", {
 }, gui)
 corner(play, 10)
 local function pressPlay()
+	if player:GetAttribute("Matches") == nil then return end -- профиль ещё грузится, режим для новичка не выбран
 	if not player:GetAttribute("InMatch") then matchEvent:FireServer("play", lastMode) end
 end
 play.Activated:Connect(pressPlay)
@@ -360,7 +365,7 @@ player:GetAttributeChangedSignal("Queue"):Connect(function()
 	lastMode = player:GetAttribute("Queue") or lastMode
 end)
 local function updatePlay()
-	play.Visible = not player:GetAttribute("InMatch")
+	play.Visible = not player:GetAttribute("InMatch") and player:GetAttribute("Matches") ~= nil
 	local queued = player:GetAttribute("Queue") ~= nil
 	play.BackgroundColor3 = queued and Color3.fromRGB(150, 60, 55) or Color3.fromRGB(70, 200, 110)
 	play.Text = (Controls.isTouch() and "" or "[F]  ") .. (queued and "ОТМЕНА" or (played and "ЕЩЁ РАЗ: " or "ИГРАТЬ: ") .. MODE_NAMES[lastMode])
