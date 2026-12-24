@@ -28,6 +28,8 @@ local function newRoute()
 	dir = Vector3.new(math.cos(a), 0, math.sin(a))
 	local side = Vector3.new(-dir.Z, 0, dir.X) * rng:NextNumber(-ROUTE_SPREAD, ROUTE_SPREAD)
 	start = Vector3.new(0, HEIGHT, 0) + side - dir * ROUTE / 2
+	workspace:SetAttribute("PlaneStart", start) -- карта игрока рисует по ним линию маршрута
+	workspace:SetAttribute("PlaneFinish", start + dir * ROUTE)
 end
 newRoute()
 local t0 = os.clock()
@@ -36,7 +38,6 @@ local PARK = CFrame.new(0, 5000, 0) -- когда матча нет, самол�
 
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
 	if workspace:GetAttribute("MatchState") == "drop" then
-		newRoute()
 		t0 = os.clock()
 		flying = true
 	end
@@ -99,8 +100,27 @@ local function eject(player)
 	player:SetAttribute("DropPending", false)
 end
 
+-- «второй шанс»: MatchServer назвал точку в небе, оттуда игрок прыгает заново
+local function redeploy(player, hrp, char, point)
+	player:SetAttribute("Redeploy", nil)
+	hrp.Anchored = true
+	hrp.CFrame = CFrame.new(point)
+	task.wait(0.4) -- клиент успевает подгрузить место, над которым появился
+	if not hrp.Parent then return end
+	hrp.CFrame = CFrame.new(point)
+	hrp.Anchored = false
+	pcall(function() hrp:SetNetworkOwner(player) end)
+	char:SetAttribute("DeployState", "freefall")
+end
+
 local function setupCharacter(player, char)
 	local hrp = char:WaitForChild("HumanoidRootPart")
+	local point = player:GetAttribute("Redeploy")
+	if point then
+		task.wait() -- даём персонажу появиться
+		redeploy(player, hrp, char, point)
+		return
+	end
 	if not (player:GetAttribute("DropPending") and flying) then
 		player:SetAttribute("DropPending", false)
 		char:SetAttribute("DeployState", "landed")
@@ -132,6 +152,7 @@ RunService.Heartbeat:Connect(function()
 	if progress >= length then
 		flying = false
 		for player in passengers do eject(player) end
+		newRoute() -- сразу на следующий матч
 		return
 	end
 	local cf = planeCFrame(progress)

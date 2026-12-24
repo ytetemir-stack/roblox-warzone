@@ -1,7 +1,8 @@
--- MapHUD: миникарта слева сверху (дома, дороги, зона, ты) и таймер зоны,
+-- MapHUD: миникарта слева сверху (дома, дороги, зона, ты), большая карта на M или по тапу и таймер зоны,
 -- плюс предупреждение, если ты вне зоны.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local char = script.Parent
@@ -45,7 +46,7 @@ end
 
 ---------------------------------------------------------------- рамка миникарты
 local mini = frame(gui, {
-	Position = UDim2.fromOffset(24, 24),
+	Position = UDim2.fromOffset(24, 68), -- ниже кнопок Роблокса
 	Size = UDim2.fromOffset(SIZE, SIZE),
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.2,
@@ -176,9 +177,32 @@ frame(arrow, {
 	ZIndex = 5,
 })
 
+-- маршрут самолёта: виден, пока сидишь в нём
+local routeLine = frame(canvas, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = GOLD,
+	BackgroundTransparency = 0.2,
+	Visible = false,
+	ZIndex = 3,
+})
+-- посылка с воздуха: если она за краем миникарты, метка прижимается к краю
+local dropMark = label(mini, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.fromOffset(20, 20),
+	BackgroundTransparency = 0,
+	BackgroundColor3 = Color3.fromRGB(255, 110, 40),
+	Text = "+",
+	TextSize = 18,
+	Visible = false,
+	ZIndex = 6,
+})
+local markCorner = Instance.new("UICorner")
+markCorner.CornerRadius = UDim.new(0, 5)
+markCorner.Parent = dropMark
+
 ---------------------------------------------------------------- таймер зоны и предупреждение
 local zoneLabel = label(gui, {
-	Position = UDim2.fromOffset(24, 24 + SIZE + 6),
+	Position = UDim2.fromOffset(24, 68 + SIZE + 6),
 	Size = UDim2.fromOffset(SIZE, 34),
 	Text = "",
 	RichText = true,
@@ -203,12 +227,69 @@ local outsideLabel = label(gui, {
 	TextStrokeTransparency = 0.2,
 })
 
+local dropLabel = label(gui, {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 112),
+	Size = UDim2.fromOffset(560, 30),
+	Text = "ПОСЫЛКА С ВОЗДУХА! Метка на карте",
+	TextSize = 22,
+	Font = Enum.Font.GothamBlack,
+	TextColor3 = Color3.fromRGB(255, 170, 60),
+	TextStrokeTransparency = 0.2,
+	Visible = false,
+})
+local mapHint = label(mini, {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -6, 1, -4),
+	Size = UDim2.fromOffset(90, 16),
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Text = "[M] КАРТА",
+	TextSize = 12,
+	ZIndex = 6,
+})
+
 -- на телефоне карта меньше и ниже кнопок Роблокса
-if require(game:GetService("ReplicatedStorage"):WaitForChild("Controls")).fitPhone(gui, 0.55) then
+local Controls = require(game:GetService("ReplicatedStorage"):WaitForChild("Controls"))
+if Controls.fitPhone(gui, 0.55) then
 	mini.Position = UDim2.fromOffset(28, 108)
 	zoneLabel.Position = UDim2.fromOffset(28, 108 + SIZE + 6)
 	outsideLabel.Position = UDim2.new(0.5, 0, 0, 144)
+	dropLabel.Position = UDim2.new(0.5, 0, 0, 176)
 end
+
+---------------------------------------------------------------- большая карта
+local FULL = HALF * 2 * S
+local smallPosition = mini.Position
+local big = false
+local zoom = Instance.new("UIScale")
+zoom.Parent = mini
+local function setBig(on)
+	big = on
+	local own = gui:FindFirstChildOfClass("UIScale")
+	local fit = camera.ViewportSize.Y * 0.86 / (FULL * (own and own.Scale or 1))
+	zoom.Scale = on and fit or 1
+	mini.AnchorPoint = on and Vector2.new(0.5, 0.5) or Vector2.zero
+	mini.Position = on and UDim2.fromScale(0.5, 0.5) or smallPosition
+	mini.Size = on and UDim2.fromOffset(FULL, FULL) or UDim2.fromOffset(SIZE, SIZE)
+	mini.BackgroundTransparency = on and 0 or 0.2
+	gui.DisplayOrder = on and 20 or 0
+end
+local keys = UIS.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.M and not UIS:GetFocusedTextBox() and gui.Enabled then setBig(not big) end
+end)
+script.Destroying:Connect(function() keys:Disconnect() end)
+mini.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then setBig(not big) end
+end)
+
+local function announceDrop()
+	dropLabel.Visible = workspace:GetAttribute("AirdropAt") ~= nil
+	if dropLabel.Visible then
+		task.wait(6)
+		dropLabel.Visible = false
+	end
+end
+workspace:GetAttributeChangedSignal("AirdropAt"):Connect(announceDrop)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function fmt(sec)
@@ -223,7 +304,30 @@ RunService.RenderStepped:Connect(function()
 	if not inMatch then return end
 	local p = root.Position
 	local cx, cy = toCanvas(p.X, p.Z)
-	canvas.Position = UDim2.fromOffset(SIZE / 2 - cx, SIZE / 2 - cy)
+	canvas.Position = big and UDim2.new() or UDim2.fromOffset(SIZE / 2 - cx, SIZE / 2 - cy)
+	arrow.Position = big and UDim2.fromOffset(cx, cy) or UDim2.fromScale(0.5, 0.5)
+	local touch = Controls.isTouch()
+	mini.Active = touch
+	mapHint.Visible = not touch
+
+	local from, to = workspace:GetAttribute("PlaneStart"), workspace:GetAttribute("PlaneFinish")
+	routeLine.Visible = char:GetAttribute("DeployState") == "plane" and from ~= nil and to ~= nil
+	if routeLine.Visible then
+		local x0, y0 = toCanvas(from.X, from.Z)
+		local x1, y1 = toCanvas(to.X, to.Z)
+		routeLine.Position = UDim2.fromOffset((x0 + x1) / 2, (y0 + y1) / 2)
+		routeLine.Size = UDim2.fromOffset(math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2), 4)
+		routeLine.Rotation = math.deg(math.atan2(y1 - y0, x1 - x0))
+	end
+	local drop = workspace:GetAttribute("AirdropAt")
+	dropMark.Visible = drop ~= nil
+	if drop then
+		local x, y = toCanvas(drop.X, drop.Z)
+		if not big then
+			x, y = math.clamp(x - cx + SIZE / 2, 12, SIZE - 12), math.clamp(y - cy + SIZE / 2, 12, SIZE - 12)
+		end
+		dropMark.Position = UDim2.fromOffset(x, y)
+	end
 
 	local look = camera.CFrame.LookVector
 	arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))

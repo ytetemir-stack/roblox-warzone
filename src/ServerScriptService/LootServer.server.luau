@@ -5,6 +5,7 @@
 --   пластины — максимум 8 в кармане
 --   гранаты  — максимум 3
 --   ящик снабжения — стоит только в местах за городом (точки SupplySpot в Map.Places), внутри мощный ствол, броня, патроны и граната
+--   посылка с воздуха — такой же ящик, но с двойным содержимым; падает в середине матча в следующую зону
 -- Когда игрок умирает, его оружие, патроны и пластины выпадают на землю.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -22,6 +23,8 @@ local MAX_GRENADES = 3
 local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
 local SUPPLY_CHANCE = 0.5   -- один ящик снабжения в каждом месте есть всегда, остальные с таким шансом
 local SUPPLY_WEAPONS = { "LMG", "Sniper", "DMR", "Rifle" }
+local AIRDROP_PHASES = { [2] = true, [3] = true } -- в начале каких зон падает посылка
+local AIRDROP_HEIGHT, AIRDROP_TIME = 260, 18     -- откуда и сколько секунд опускается
 
 -- вес = как часто выпадает
 local LOOT_TABLE = {
@@ -317,10 +320,18 @@ pickup = function(player, m)
 		for _, w in SUPPLY_WEAPONS do
 			if weaponsFolder:FindFirstChild(w) then table.insert(pool, w) end
 		end
-		if #pool > 0 then spawnLoot("weapon", pool[rng:NextInteger(1, #pool)], floor) end
-		for i, item in { "plate", "plate", "ammo", "grenade" } do
-			local a = i / 4 * 2 * math.pi
-			spawnLoot(item, nil, floor + Vector3.new(math.cos(a) * 1.8, 0, math.sin(a) * 1.8))
+		rng:Shuffle(pool)
+		local airdrop = m:GetAttribute("Airdrop")
+		local items = { "plate", "plate", "ammo", "grenade" }
+		if airdrop then
+			for _, item in { "plate", "plate", "ammo", "grenade" } do table.insert(items, item) end
+		end
+		for i = 1, math.min(airdrop and 2 or 1, #pool) do
+			spawnLoot("weapon", pool[i], floor + Vector3.new(0, 0, (i - 1) * 2.5))
+		end
+		for i, item in items do
+			local a = i / #items * 2 * math.pi
+			spawnLoot(item, nil, floor + Vector3.new(math.cos(a), 0, math.sin(a)) * (airdrop and 3 or 1.8))
 		end
 		ok = true
 	end
@@ -400,6 +411,65 @@ Bots.Died:Connect(function(pos, weapon)
 	if weapon then dropLoot("weapon", weapon, pos + Vector3.new(2, -1, 0)) end
 	dropLoot("ammo", nil, pos + Vector3.new(-2, -1, 0))
 	if rng:NextNumber() < 0.5 then dropLoot("plate", nil, pos + Vector3.new(0, -1, 2)) end
+end)
+
+---------------------------------------------------------------- посылка с воздуха
+-- атрибут AirdropAt: где лежит или куда падает посылка (её рисует карта игрока), пусто — посылки нет
+local function airdropSpot()
+	local center, radius = workspace:GetAttribute("ZoneNextCenter"), workspace:GetAttribute("ZoneNextRadius")
+	if not center then return nil end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { lootFolder }
+	for _ = 1, 60 do
+		local a, r = rng:NextNumber(0, 2 * math.pi), radius * 0.8 * math.sqrt(rng:NextNumber())
+		local hit = workspace:Raycast(Vector3.new(center.X + math.cos(a) * r, 370, center.Z + math.sin(a) * r), Vector3.new(0, -500, 0), params)
+		if hit and hit.Instance == workspace.Terrain and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.92 then return hit.Position end
+	end
+	return nil
+end
+
+local function airdrop()
+	local id = workspace:GetAttribute("MatchId")
+	local ground = airdropSpot()
+	local models = SS:FindFirstChild("Models")
+	local canopy, crate = models and models:FindFirstChild("Canopy"), RS.LootModels:FindFirstChild("Crate")
+	if not (ground and crate) then return end
+	local fall = Instance.new("Model")
+	fall.Name = "Airdrop"
+	addLook(crate, CFrame.new(), fall)
+	if canopy then
+		local dome = canopy.Body:Clone()
+		dome.Anchored, dome.CanCollide, dome.CanQuery = true, false, false
+		dome.Color = COLORS.crate
+		dome.CFrame = CFrame.new(0, 11, 0)
+		dome.Parent = fall
+	end
+	fall.WorldPivot = CFrame.new()
+	fall:PivotTo(CFrame.new(ground + Vector3.new(0, AIRDROP_HEIGHT, 0)))
+	fall.Parent = lootFolder
+	workspace:SetAttribute("AirdropAt", ground)
+	local started = os.clock()
+	while fall.Parent and os.clock() - started < AIRDROP_TIME do
+		local left = 1 - (os.clock() - started) / AIRDROP_TIME
+		fall:PivotTo(CFrame.new(ground + Vector3.new(0, 1.6 + left * AIRDROP_HEIGHT, 0)) * CFrame.Angles(0, left * 5, 0))
+		task.wait()
+	end
+	fall:Destroy()
+	if workspace:GetAttribute("MatchId") ~= id or workspace:GetAttribute("MatchState") ~= "live" then
+		if workspace:GetAttribute("AirdropAt") == ground then workspace:SetAttribute("AirdropAt", nil) end
+		return
+	end
+	local m = spawnLoot("crate", nil, ground + Vector3.new(0, 1.5, 0))
+	m:SetAttribute("Airdrop", true)
+	m.Destroying:Connect(function() -- открыли или матч кончился
+		if workspace:GetAttribute("AirdropAt") == ground then workspace:SetAttribute("AirdropAt", nil) end
+	end)
+end
+
+workspace:GetAttributeChangedSignal("ZonePhase"):Connect(function()
+	local mode = workspace:GetAttribute("MatchMode")
+	if mode and mode ~= "Rush" and AIRDROP_PHASES[workspace:GetAttribute("ZonePhase")] then airdrop() end
 end)
 
 ---------------------------------------------------------------- раскладка лута (заново в начале каждого матча)

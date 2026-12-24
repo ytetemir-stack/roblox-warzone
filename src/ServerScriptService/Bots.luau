@@ -26,6 +26,7 @@ local BOT_SIGHT = 60           -- на каком расстоянии боты 
 local BOT_VS_BOT = 0.4         -- множитель меткости по другим ботам: иначе они перебьют друг друга без игрока
 local LANDING_GRACE = 4        -- столько секунд после приземления в игрока не стреляют
 local THINK = 0.2              -- как часто бот думает, сек
+local AIRDROP_RANGE, AIRDROP_CHANCE = 280, 0.5 -- с какого расстояния и как часто боты идут за посылкой
 local WALK_SPEED = 14
 local NAME_DISTANCE = 40       -- с какого расстояния видно имя
 local MIN_SPAWN_GAP = 60       -- минимум между ботами на старте
@@ -225,7 +226,22 @@ end
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 
+-- посылка с воздуха: каждый бот поблизости один раз решает, идти ли за ней; кто решил, топчется рядом
+local function airdropGoal(bot)
+	local at = workspace:GetAttribute("AirdropAt")
+	if bot.airdrop ~= at then
+		bot.airdrop = at
+		bot.wantsAirdrop = at ~= nil and (flat(at) - flat(bot.root.Position)).Magnitude < AIRDROP_RANGE and rng:NextNumber() < AIRDROP_CHANCE
+		if bot.wantsAirdrop then bot.goal = nil end
+	end
+	if not bot.wantsAirdrop then return nil end
+	local a = rng:NextNumber(0, 2 * math.pi)
+	return at + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(6, 22)
+end
+
 local function pickDestination(bot, spots)
+	local drop = airdropGoal(bot)
+	if drop then return drop end
 	local center, radius = zoneTarget()
 	for _ = 1, 12 do
 		local p = spots[rng:NextInteger(1, #spots)].Position
@@ -263,6 +279,8 @@ local function walk(bot, spots)
 		end
 		bot.checkAt, bot.checkPos = now, pos
 	end
+
+	if bot.airdrop ~= workspace:GetAttribute("AirdropAt") then airdropGoal(bot) end
 
 	-- зона сменилась, а цель осталась снаружи
 	local center, radius = zoneTarget()

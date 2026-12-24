@@ -1,7 +1,7 @@
 -- MatchServer: лобби и матчи.
 --   В лобби игрок встаёт в круг СОЛО / ДУО / ТРИО — попадает в очередь. Как только в очереди кто-то есть,
 --   идёт отсчёт. После него игроки делятся на отряды (1 / 2 / 3 человека) и летят в самолёте на карту.
---   Умер в матче — возвращаешься в лобби. Последний живой отряд — победитель.
+--   Умер в начале матча — один раз возвращаешься с парашютом («второй шанс»), потом смерть отправляет в лобби. Последний живой отряд — победитель.
 --   Если живых игроков мало, свободные места занимают боты (модуль Bots). Когда живых игроков не осталось,
 --   матч сразу заканчивается, чтобы лобби не ждало, пока боты перестреляют друг друга.
 --   За матч даются кредиты: за участие, за каждое убийство (за бота меньше) и за победу.
@@ -30,7 +30,8 @@ local CREDITS_PLAY, CREDITS_KILL, CREDITS_WIN = 50, 100, 500
 local CREDITS_BOT_KILL = 25   -- за бота меньше, чтобы на них не фармили
 local CREDITS_BOT_WIN = 200   -- победа, когда из живых в матче был только твой отряд
 local FILL_SQUADS = 12        -- до скольких отрядов добираем матч ботами
-local PLANE_START = Vector3.new(-700, 380, -230)
+local CHANCE_PHASE = 2         -- до какой зоны действует второй шанс
+local CHANCE_HEIGHT = 330
 
 workspace:SetAttribute("MatchState", "lobby")
 workspace:SetAttribute("MatchId", 0)
@@ -122,8 +123,27 @@ end
 local function sendHome(player)
 	player:SetAttribute("InMatch", false)
 	player:SetAttribute("DropPending", false)
+	player:SetAttribute("Redeploy", nil)
 	player:SetAttribute("Squad", nil)
 	player:SetAttribute("SquadSize", nil)
+end
+
+local rng = Random.new()
+
+-- первая смерть в начале матча: игрок остаётся в матче и прыгает снова над текущей зоной.
+-- Нового персонажа Роблокс создаёт сам, а PlaneServer ставит его в точку Redeploy
+local function secondChance(player)
+	local info = matchPlayers[player]
+	if ending or info.usedChance or (workspace:GetAttribute("ZonePhase") or 1) > CHANCE_PHASE then return false end
+	info.usedChance = true
+	local center = workspace:GetAttribute("ZoneNextCenter") or Vector3.zero
+	local spread = math.min(workspace:GetAttribute("ZoneNextRadius") or 200, 300) * 0.7
+	local a = rng:NextNumber(0, 2 * math.pi)
+	local point = Vector3.new(center.X + math.cos(a) * spread, CHANCE_HEIGHT, center.Z + math.sin(a) * spread)
+	player:SetAttribute("Redeploy", point)
+	matchEvent:FireClient(player, "chance")
+	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(point, 5) end) end)
+	return true
 end
 
 local function eliminate(player)
@@ -206,7 +226,7 @@ local function startMatch(mode)
 	for p in matchPlayers do
 		matchEvent:FireClient(p, "start", { mode = MODE_NAMES[mode], squads = squads })
 		task.spawn(function()
-			pcall(function() p:RequestStreamAroundAsync(PLANE_START, 10) end)
+			pcall(function() p:RequestStreamAroundAsync(workspace:GetAttribute("PlaneStart") or Vector3.zero, 10) end)
 			if p.Parent then p:LoadCharacter() end
 		end)
 	end
@@ -237,7 +257,7 @@ local function onCharacter(player, char)
 	local hum = char:WaitForChild("Humanoid")
 	hum.Died:Connect(function()
 		if matchPlayers[player] and matchPlayers[player].alive and player:GetAttribute("InMatch") then
-			eliminate(player)
+			if not secondChance(player) then eliminate(player) end
 		end
 	end)
 end

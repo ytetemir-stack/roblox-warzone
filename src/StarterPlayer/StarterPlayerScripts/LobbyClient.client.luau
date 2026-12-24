@@ -298,6 +298,8 @@ matchEvent.OnClientEvent:Connect(function(kind, info)
 		local prize = (info.credits or 0) > 0 and "+" .. info.credits .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА" or "Награда даётся от минуты в бою"
 		showBanner(info.won and "ПОБЕДА!" or "ЗАРУБА ОКОНЧЕНА", info.won and GOLD or MODE_COLORS.Rush,
 			"МЕСТО #" .. (info.placement or 1) .. " из " .. (info.squads or 1), "Убийств: " .. (info.kills or 0), prize, 7)
+	elseif kind == "chance" then
+		showBanner("ВТОРОЙ ШАНС", GOLD, "Сейчас снова прыгнешь с парашютом", "Ствол и броню найди заново", "Больше шансов не будет", 4)
 	elseif kind == "start" then
 		showBanner("МАТЧ НАЧИНАЕТСЯ", GOLD, info.mode or "", "Отрядов в матче: " .. tostring(info.squads or 1),
 			Controls.isTouch() and "Жми ПРЫГНУТЬ, когда выбрал место" or "ПРОБЕЛ — прыгнуть из самолёта", 5)
