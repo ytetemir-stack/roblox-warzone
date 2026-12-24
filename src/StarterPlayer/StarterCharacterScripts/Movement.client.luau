@@ -89,8 +89,37 @@ local function toggleSprint()
 	sprintOn = not sprintOn
 end
 
+-- Лечь можно только на землю: в воздухе лежачее тело касается её раньше, чем ноги её находят,
+-- и игрок скользит в состоянии Freefall без управления. Поэтому в воздухе ждём приземления.
+local PRONE_WAIT = 1.5      -- дольше просьбу лечь не помним
+local PRONE_AIR_TIME = 0.25 -- столько лёжа без опоры, значит сполз с края: встаём до приземления
+local proneUntil = 0
+local lastGround = os.clock()
+
+local function onGround()
+	return hum.FloorMaterial ~= Enum.Material.Air and hum:GetState() == Enum.HumanoidStateType.Running
+end
+
 local function toggleProne()
-	if stance == "prone" then setStance("stand") else setStance("prone") end
+	if stance == "prone" then
+		setStance("stand")
+	elseif onGround() then
+		setStance("prone")
+	else
+		proneUntil = proneUntil > os.clock() and 0 or os.clock() + PRONE_WAIT
+	end
+end
+
+local function updateProne()
+	local now = os.clock()
+	if onGround() then
+		lastGround = now
+		if proneUntil > now then setStance("prone") end
+		proneUntil = 0
+	elseif stance == "prone" and now - lastGround > PRONE_AIR_TIME then
+		setStance("stand")
+		proneUntil = now + PRONE_WAIT
+	end
 end
 
 -- C опрашиваем каждый кадр (ниже в Heartbeat), так надёжнее, чем событие
@@ -133,6 +162,7 @@ local lastMoveTime = 0
 
 RunService.Heartbeat:Connect(function(dt)
 	if hum.Health <= 0 then return end
+	updateProne()
 
 	-- клавиша C (присед / подкат)
 	local cDown = UIS:IsKeyDown(Enum.KeyCode.C) and not UIS:GetFocusedTextBox()
@@ -200,10 +230,25 @@ end)
 local head = char:WaitForChild("Head")
 local HEAD_FOCUS = Vector3.new(0, 1.5, 0) -- куда смотрит камера по умолчанию (над центром тела)
 local camOffset = Vector3.zero
+
+-- голова лежащего заходит в стену, а смотреть сквозь неё нельзя: останавливаем камеру перед стеной
+local EYE_GAP = 0.6
+local eyeParams = RaycastParams.new()
+eyeParams.FilterDescendantsInstances = { char }
+eyeParams.RespectCanCollide = true
+local function beforeWall(eye)
+	local hips = char:FindFirstChild("LowerTorso")
+	if not hips then return eye end
+	local way = eye - hips.Position
+	local hit = workspace:Raycast(hips.Position, way + way.Unit * EYE_GAP, eyeParams)
+	return hit and hips.Position + way.Unit * math.max(0, hit.Distance - EYE_GAP) or eye
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	local target
 	if stance == "prone" then
-		target = hrp.CFrame:PointToObjectSpace(head.Position) - HEAD_FOCUS + Vector3.new(0, 0.2, -0.15)
+		local eye = beforeWall(head.Position + hrp.CFrame:VectorToWorldSpace(Vector3.new(0, 0.2, -0.15)))
+		target = hrp.CFrame:PointToObjectSpace(eye) - HEAD_FOCUS
 	else
 		target = Vector3.new(0, CAM[stance] or 0, 0)
 	end

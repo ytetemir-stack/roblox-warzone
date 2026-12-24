@@ -71,6 +71,71 @@ local function bendLegs(char, drop)
 	end
 end
 
+---------------------------------------------------------------- лёжа на склоне
+-- Тело лежит вдоль земли: горизонтальное упирается головой в подъём, и вверх не проползти.
+-- С рельефом, лестницами и крышами тело лёжа не сталкивается вовсе, высоту держат ноги. Стены и мебель его останавливают.
+local PhysicsService = game:GetService("PhysicsService")
+local BODY, GROUND = "ProneBody", "Ground"
+PhysicsService:RegisterCollisionGroup(BODY)
+PhysicsService:RegisterCollisionGroup(GROUND)
+PhysicsService:CollisionGroupSetCollidable(BODY, GROUND, false)
+workspace.Terrain.CollisionGroup = GROUND
+local SLOPES = { Stairs = true, Gangway = true, Track = true, TrackSnow = true, Roof = true, RoofSnow = true }
+for _, part in workspace:WaitForChild("Map"):GetDescendants() do
+	if SLOPES[part.Name] and part:IsA("BasePart") then part.CollisionGroup = GROUND end
+end
+
+local MAX_TILT = math.rad(50)
+local TILT_STEP = math.rad(2) -- мельче не поправляем, чтобы не слать лишнего по сети
+local ROOT_DROP = 1
+local BODY_HEIGHT = 0.65 -- середина тела над землёй: ниже оно уходит в снег
+local prone = {} -- [персонаж] = наклон
+
+local function setBodyGroup(char, name)
+	for _, partName in { "Head", "UpperTorso", "LowerTorso" } do
+		local part = char:FindFirstChild(partName)
+		if part then part.CollisionGroup = name end
+	end
+end
+
+local function pronePose(hum, hrp, tilt)
+	-- таз крепится ниже центра персонажа, это смещение уже есть в суставе
+	local ground = hum.HipHeight + hrp.Size.Y / 2 - ROOT_DROP
+	return CFrame.new(0, -ground + BODY_HEIGHT, 0) * CFrame.Angles(tilt - math.rad(90), 0, 0)
+end
+
+local function groundTilt(char, hrp)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { char }
+	params.RespectCanCollide = true
+	local look = hrp.CFrame.LookVector
+	local normal = Vector3.zero
+	for _, forward in { 0, 2 } do
+		local hit = workspace:Raycast(hrp.Position + look * forward, Vector3.new(0, -8, 0), params)
+		if hit then normal += hit.Normal end
+	end
+	if normal.Y <= 0 then return 0 end
+	return math.clamp(math.atan2(-normal:Dot(look), normal.Y), -MAX_TILT, MAX_TILT)
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		for char, tilt in prone do
+			local hum, hrp = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+			if not (char.Parent and hum and hrp and hum.Health > 0) then
+				prone[char] = nil
+				continue
+			end
+			local new = groundTilt(char, hrp)
+			if math.abs(new - tilt) > TILT_STEP then
+				prone[char] = new
+				applyPose(char, pronePose(hum, hrp, new))
+			end
+		end
+	end
+end)
+
 event.OnServerEvent:Connect(function(player, stance)
 	if type(stance) ~= "string" or not VALID[stance] then return end
 	local char = player.Character
@@ -88,8 +153,11 @@ event.OnServerEvent:Connect(function(player, stance)
 	elseif stance == "slide" then
 		pose = CFrame.new(0, -ground + 1.2, 0) * CFrame.Angles(math.rad(40), 0, 0)
 	elseif stance == "prone" then
-		pose = CFrame.new(0, -ground + 0.6, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		prone[char] = groundTilt(char, hrp)
+		pose = pronePose(hum, hrp, prone[char])
 	end
+	if stance ~= "prone" then prone[char] = nil end
+	setBodyGroup(char, stance == "prone" and BODY or "Default")
 
 	applyPose(char, pose)
 	bendLegs(char, stance == "crouch" and hum.HipHeight * 0.45 or 0)
