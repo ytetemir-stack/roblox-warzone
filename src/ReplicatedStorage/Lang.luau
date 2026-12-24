@@ -64,6 +64,9 @@ local EXACT = {
 	["АЛМАЗ III"] = "DIAMOND III", ["АЛМАЗ II"] = "DIAMOND II", ["АЛМАЗ I"] = "DIAMOND I",
 	["ЗОЛОТО III"] = "GOLD III", ["ЗОЛОТО II"] = "GOLD II", ["ЗОЛОТО I"] = "GOLD I", ["ЛЕГЕНДА"] = "LEGEND",
 
+	-- звук
+	["ЗВУК ВЫКЛЮЧЕН"] = "SOUND IS OFF", ["ВКЛЮЧИТЬ ЗВУК"] = "TURN SOUND ON", ["БЕЗ ЗВУКА"] = "MUTE",
+
 	-- новогодний ивент и снежная стенка
 	["НОВОГОДНИЙ ИВЕНТ"] = "NEW YEAR EVENT", ["Снежинки дают за матчи, убийства и подарки на карте. Награды приходят сами"] = "Earn snowflakes from matches, kills and gifts on the map. Rewards are automatic",
 	["камуфляж"] = "gun camo", ["парашют"] = "parachute", ["кредиты"] = "credits", ["ПОЛУЧЕНО"] = "GOT IT", ["ПОДАРОК"] = "GIFT",
@@ -123,6 +126,7 @@ local PATTERNS = {
 	{ "^Дней подряд: (%d+)$", "Day streak: %1" },
 	{ "^Задание «(.+)» готово  ·  %+(%d+)$", "Quest \"%1\" done  ·  +%2" },
 	{ "^НОВЫЙ УРОВЕНЬ: (%d+)  ·  %+(%d+) кредитов$", "LEVEL UP: %1  ·  +%2 credits" },
+	{ "^ГРОМКОСТЬ: (%d+)%%$", "VOLUME: %1%" },
 	{ "^(.*)СНЕЖИНКИ: (%d+)$", "%1SNOWFLAKES: %2" },
 	{ "^ПОДАРОК: (%d+) СНЕЖИНОК В КОНЦЕ БОЯ$", "GIFT: %1 SNOWFLAKES WHEN THE FIGHT ENDS" },
 	{ "^%+(%d+) СНЕЖИНОК$", "+%1 SNOWFLAKES" },

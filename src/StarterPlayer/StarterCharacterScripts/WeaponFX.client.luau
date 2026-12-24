@@ -13,6 +13,7 @@ local hum = char:WaitForChild("Humanoid")
 local camera = workspace.CurrentCamera
 local gunModels = RS:WaitForChild("GunModels")
 local Catalog = require(RS:WaitForChild("ShopCatalog"))
+local SoundMix = require(RS:WaitForChild("SoundMix"))
 
 local BASE_FOV = 70
 -- поза от бедра по умолчанию; у каждого ствола можно задать свою атрибутами HipPos / HipRot (градусы) и VMScale
@@ -175,7 +176,8 @@ local function playShot()
 	local snd = Instance.new("Sound")
 	snd.SoundId = cfg("ShotSound", "")
 	snd.PlaybackSpeed = cfg("SoundSpeed", 1) * (0.95 + math.random() * 0.1)
-	snd.Volume = 0.8
+	snd.Volume = SoundMix.OWN_SHOT
+	snd.SoundGroup = SoundMix.group("OwnShots")
 	snd.Parent = camera
 	snd:Play()
 	Debris:AddItem(snd, 3)
