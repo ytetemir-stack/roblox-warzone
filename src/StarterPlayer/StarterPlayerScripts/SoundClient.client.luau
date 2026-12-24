@@ -23,6 +23,9 @@ local function corner(o, r) make("UICorner", { CornerRadius = UDim.new(0, r) }, 
 
 local gui = make("ScreenGui", { Name = "SoundUI", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 30 }, player:WaitForChild("PlayerGui"))
 
+-- щит под панелью: щелчок мимо неё закрывает панель и не доходит до оружия
+local shield = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 0, Visible = false }, gui)
+
 ---------------------------------------------------------------- кнопка-динамик из простых фигур
 local open = make("TextButton", { Size = UDim2.fromOffset(44, 44), BackgroundColor3 = DARK, BackgroundTransparency = 0.2, Text = "", AutoButtonColor = true }, gui)
 corner(open, 22)
@@ -120,7 +123,11 @@ end
 place()
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 
-local function toggle() panel.Visible = not panel.Visible end
+local function toggle()
+	panel.Visible = not panel.Visible
+	shield.Visible = panel.Visible
+end
+shield.Activated:Connect(toggle)
 -- с оружием в руках курсор прячется каждый кадр, поверх панели он нужен
 game:GetService("RunService"):BindToRenderStep("SoundMouse", Enum.RenderPriority.Camera.Value + 20, function()
 	if panel.Visible then
