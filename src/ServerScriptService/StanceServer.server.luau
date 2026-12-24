@@ -91,6 +91,7 @@ local ROOT_DROP = 1
 local BODY_HEIGHT = 0.65 -- середина тела над землёй: ниже оно уходит в снег
 local HEAD_REACH = 2.5 -- от центра персонажа до середины головы, с запасом
 local LAG = 0.25 -- поза доходит до всех с опозданием, ползущего отодвигаем заранее
+local CAST_BEHIND = 1
 local BACK_STEP = 0.1
 local prone = {} -- [персонаж] = { tilt = наклон, back = сдвиг назад от стены }
 
@@ -131,8 +132,9 @@ local function wallBack(char, hum, hrp, tilt)
 	local low = Vector3.new(0, BODY_HEIGHT - hum.HipHeight - hrp.Size.Y / 2, 0)
 	local way = (hrp.CFrame * CFrame.Angles(tilt, 0, 0)).LookVector
 	local reach = HEAD_REACH + math.clamp(hrp.AssemblyLinearVelocity:Dot(way), 0, 6) * LAG
-	local hit = workspace:Spherecast(hrp.CFrame * low, 0.5, way * reach, params)
-	return hit and math.min(reach - hit.Distance, HEAD_REACH) or 0
+	-- начинаем позади центра: шар, который на старте уже касается стены, её не замечает
+	local hit = workspace:Spherecast(hrp.CFrame * low - way * CAST_BEHIND, 0.5, way * (reach + CAST_BEHIND), params)
+	return hit and math.clamp(reach + CAST_BEHIND - hit.Distance, 0, HEAD_REACH) or 0
 end
 
 local function lieDown(char, hum, hrp)
