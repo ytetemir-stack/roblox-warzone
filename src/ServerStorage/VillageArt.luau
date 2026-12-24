@@ -352,8 +352,12 @@ function VillageArt.dress(houses, center, name, extra)
 	for _, l in extra.lamps do
 		local p = ground(Vector3.new(l[1], 0, l[2]))
 		local cf = facing(p, center - p)
-		local post = put(folder, "LampPost", cf)
-		post.CanCollide, post.CanQuery = true, true
+		put(folder, "LampPost", cf)
+		-- столкновения только у самого столба: коробка всей сетки накрыла бы и пустоту под лампой
+		local pole = Instance.new("Part")
+		pole.Name, pole.Anchored, pole.Transparency, pole.CanTouch, pole.CastShadow = "LampPole", true, 1, false, false
+		pole.Size, pole.CFrame = Vector3.new(0.6, 11.5, 0.6), cf * CFrame.new(0, 5.25, 0)
+		pole.Parent = folder
 		glow(folder, cf * CFrame.new(0, 9.1, -1.95), Vector3.new(0.8, 1.2, 0.8), 30)
 	end
 	for _, e in extra.strings do garland(folder, extra.top, e) end
