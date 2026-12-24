@@ -89,7 +89,10 @@ local MAX_TILT = math.rad(50)
 local TILT_STEP = math.rad(2) -- мельче не поправляем, чтобы не слать лишнего по сети
 local ROOT_DROP = 1
 local BODY_HEIGHT = 0.65 -- середина тела над землёй: ниже оно уходит в снег
-local prone = {} -- [персонаж] = наклон
+local HEAD_REACH = 2.5 -- от центра персонажа до середины головы, с запасом
+local LAG = 0.25 -- поза доходит до всех с опозданием, ползущего отодвигаем заранее
+local BACK_STEP = 0.1
+local prone = {} -- [персонаж] = { tilt = наклон, back = сдвиг назад от стены }
 
 local function setBodyGroup(char, name)
 	for _, partName in { "Head", "UpperTorso", "LowerTorso" } do
@@ -98,10 +101,11 @@ local function setBodyGroup(char, name)
 	end
 end
 
-local function pronePose(hum, hrp, tilt)
+local function pronePose(hum, hrp, lie)
 	-- таз крепится ниже центра персонажа, это смещение уже есть в суставе
 	local ground = hum.HipHeight + hrp.Size.Y / 2 - ROOT_DROP
-	return CFrame.new(0, -ground + BODY_HEIGHT, 0) * CFrame.Angles(tilt - math.rad(90), 0, 0)
+	local along = CFrame.new(0, -ground + BODY_HEIGHT, 0) * CFrame.Angles(lie.tilt, 0, 0)
+	return along * CFrame.new(0, 0, lie.back) * CFrame.Angles(-math.rad(90), 0, 0)
 end
 
 local function groundTilt(char, hrp)
@@ -118,17 +122,35 @@ local function groundTilt(char, hrp)
 	return math.clamp(math.atan2(-normal:Dot(look), normal.Y), -MAX_TILT, MAX_TILT)
 end
 
+-- голова не сталкивается со стенами и торчала бы сквозь тонкую: отодвигаем всё тело назад
+local function wallBack(char, hum, hrp, tilt)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { char }
+	params.RespectCanCollide = true
+	params.CollisionGroup = BODY -- склоны и лестницы не считаем
+	local low = Vector3.new(0, BODY_HEIGHT - hum.HipHeight - hrp.Size.Y / 2, 0)
+	local way = (hrp.CFrame * CFrame.Angles(tilt, 0, 0)).LookVector
+	local reach = HEAD_REACH + math.clamp(hrp.AssemblyLinearVelocity:Dot(way), 0, 6) * LAG
+	local hit = workspace:Spherecast(hrp.CFrame * low, 0.5, way * reach, params)
+	return hit and math.min(reach - hit.Distance, HEAD_REACH) or 0
+end
+
+local function lieDown(char, hum, hrp)
+	local tilt = groundTilt(char, hrp)
+	return { tilt = tilt, back = wallBack(char, hum, hrp, tilt) }
+end
+
 task.spawn(function()
 	while true do
 		task.wait(0.1)
-		for char, tilt in prone do
+		for char, lie in prone do
 			local hum, hrp = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
 			if not (char.Parent and hum and hrp and hum.Health > 0) then
 				prone[char] = nil
 				continue
 			end
-			local new = groundTilt(char, hrp)
-			if math.abs(new - tilt) > TILT_STEP then
+			local new = lieDown(char, hum, hrp)
+			if math.abs(new.tilt - lie.tilt) > TILT_STEP or math.abs(new.back - lie.back) > BACK_STEP then
 				prone[char] = new
 				applyPose(char, pronePose(hum, hrp, new))
 			end
@@ -153,7 +175,7 @@ event.OnServerEvent:Connect(function(player, stance)
 	elseif stance == "slide" then
 		pose = CFrame.new(0, -ground + 1.2, 0) * CFrame.Angles(math.rad(40), 0, 0)
 	elseif stance == "prone" then
-		prone[char] = groundTilt(char, hrp)
+		prone[char] = lieDown(char, hum, hrp)
 		pose = pronePose(hum, hrp, prone[char])
 	end
 	if stance ~= "prone" then prone[char] = nil end

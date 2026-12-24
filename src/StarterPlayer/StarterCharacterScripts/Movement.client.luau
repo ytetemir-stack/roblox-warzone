@@ -28,7 +28,7 @@ local REGEN = 22             -- восстановление в секунду
 local REGEN_DELAY = 1        -- пауза перед восстановлением
 local EXHAUST_MIN = 25       -- после нуля бег снова доступен от этого значения
 
-local DEFAULT_JUMP = hum.JumpHeight
+local DEFAULT_JUMP, NO_JUMP = hum.JumpHeight, 0.01
 local stance = "stand"
 local sprintOn = false
 local slideDir = nil
@@ -54,7 +54,8 @@ local function setStance(new)
 	if stance == new then return end
 	stance = new
 	if new ~= "slide" then slideDir = nil end
-	hum.JumpHeight = (new == "stand") and DEFAULT_JUMP or 0
+	-- не ноль: при нуле Roblox прячет на телефоне кнопку прыжка, а ею встают
+	hum.JumpHeight = (new == "stand") and DEFAULT_JUMP or NO_JUMP
 	stanceEvent:FireServer(new)
 end
 
@@ -151,6 +152,11 @@ end)
 UIS.JumpRequest:Connect(function()
 	if stance == "crouch" or stance == "prone" then
 		setStance("stand")
+		-- то же нажатие не должно ещё и подбросить: только встаём
+		hum.JumpHeight = NO_JUMP
+		task.delay(0.35, function()
+			if stance == "stand" then hum.JumpHeight = DEFAULT_JUMP end
+		end)
 	elseif stance == "slide" then
 		setStance("stand")
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
