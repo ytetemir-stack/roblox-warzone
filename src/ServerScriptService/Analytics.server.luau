@@ -34,9 +34,11 @@ local function track(player)
 		if (player:GetAttribute("Kills") or 0) > 0 and player:GetAttribute("InMatch") then step(5, "FirstKill") end
 	end)
 	local function onChar(char)
-		char:GetAttributeChangedSignal("DeployState"):Connect(function()
+		local function check()
 			if char:GetAttribute("DeployState") == "landed" and player:GetAttribute("InMatch") then step(4, "Landed") end
-		end)
+		end
+		char:GetAttributeChangedSignal("DeployState"):Connect(check)
+		check() -- в «Зарубе» самолёта нет, персонаж сразу на земле
 	end
 	player.CharacterAdded:Connect(onChar)
 	if player.Character then onChar(player.Character) end

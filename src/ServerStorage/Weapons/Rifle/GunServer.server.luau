@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local RS = game:GetService("ReplicatedStorage")
 local Damage = require(game:GetService("ServerScriptService"):WaitForChild("Damage"))
 local Ammo = require(game:GetService("ServerScriptService"):WaitForChild("Ammo"))
+local Walls = require(game:GetService("ServerScriptService"):WaitForChild("Walls"))
 local Zones = require(game:GetService("ReplicatedStorage"):WaitForChild("LobbyZones"))
 local hitEvent = RS:WaitForChild("HitEvent")
 local shotFX = RS:WaitForChild("ShotFX")
@@ -115,6 +116,8 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 				end
 				hits[victim] = info
 			end
+		elseif result then
+			Walls.hit(result.Instance, cfg("Damage", 20), hitPos)
 		end
 		drawTracer(muzzle, hitPos)
 	end

@@ -10,6 +10,7 @@ local SocialService = game:GetService("SocialService")
 
 local player = Players.LocalPlayer
 local Catalog = require(RS:WaitForChild("ShopCatalog"))
+local HolidayTrack = require(RS:WaitForChild("HolidayTrack"))
 local Ranks = require(RS:WaitForChild("Ranks"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local shopRequest = RS:WaitForChild("ShopRequest")
@@ -173,6 +174,7 @@ local function rebuildShop()
 	local money = player:GetAttribute("Credits") or 0
 	for i, it in Catalog.list(shopKind) do
 		local isOwned = Catalog.available(it, owned[shopKind .. "_" .. it.id], player:GetAttribute("Level") or 1)
+		if it.holiday and not isOwned and not HolidayTrack.active() then continue end -- ивент кончился, получить уже нельзя
 		local isEq = equipped == it.id
 		local card = new("TextButton", {
 			LayoutOrder = i, Text = "", AutoButtonColor = true,
@@ -191,6 +193,8 @@ local function rebuildShop()
 			st = '<font color="#ffc850">ВЫБРАНО</font>'
 		elseif isOwned then
 			st = '<font color="#8ee69c">КУПЛЕНО — выбрать</font>'
+		elseif it.holiday then
+			st = '<font color="#96dcff">НАГРАДА ИВЕНТА</font>'
 		elseif it.level then
 			st = '<font color="#ff7a6e">УРОВЕНЬ ' .. it.level .. '</font>'
 		else
@@ -199,7 +203,7 @@ local function rebuildShop()
 		end
 		text(card, { Position = UDim2.fromOffset(62, 34), Size = UDim2.new(1, -68, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, Text = st })
 		text(card, { Position = UDim2.fromOffset(10, 62), Size = UDim2.new(1, -20, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13,
-			TextColor3 = Color3.fromRGB(160, 166, 180), Text = isEq and "сейчас на тебе" or (isOwned and "нажми, чтобы надеть" or it.level and "открывается за уровень" or "нажми, чтобы купить") })
+			TextColor3 = Color3.fromRGB(160, 166, 180), Text = isEq and "сейчас на тебе" or (isOwned and "нажми, чтобы надеть" or it.level and "открывается за уровень" or it.holiday and "собирай снежинки" or "нажми, чтобы купить") })
 		card.MouseButton1Click:Connect(function()
 			if busy or isEq then return end
 			busy = true
@@ -327,6 +331,11 @@ end)
 ---------------------------------------------------------------- кнопка ИГРАТЬ: очередь без похода к кругу
 local lastMode = "Solo" -- в какой режим играл последним, в тот и зовём снова
 local played = false
+local function isNew() return player:GetAttribute("Matches") == 0 end
+-- первый матч новичка: «Заруба», там сразу бой. После неё зовём уже в Соло
+local function pickFirstMode() if isNew() and not played then lastMode = "Rush" end end
+player:GetAttributeChangedSignal("Matches"):Connect(pickFirstMode)
+pickFirstMode()
 local play = new("TextButton", {
 	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(300, 44), Text = "",
 	BackgroundColor3 = Color3.fromRGB(70, 200, 110), Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = Color3.new(1, 1, 1),
@@ -343,6 +352,8 @@ player:GetAttributeChangedSignal("InMatch"):Connect(function()
 	if player:GetAttribute("InMatch") then
 		lastMode = workspace:GetAttribute("MatchMode") or lastMode
 		played = true
+	elseif player:GetAttribute("Matches") == 1 and lastMode == "Rush" then
+		lastMode, played = "Solo", false
 	end
 end)
 player:GetAttributeChangedSignal("Queue"):Connect(function()

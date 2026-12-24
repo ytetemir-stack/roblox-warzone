@@ -24,6 +24,14 @@ for _, it in {
 	table.insert(Catalog.Camos, it)
 end
 
+-- награды новогоднего ивента (HolidayTrack): купить нельзя, после ивента остаются у тех, кто получил
+for _, it in {
+	{ id = "candy", name = "КАРАМЕЛЬ", price = 0, holiday = true, color = Color3.fromRGB(235, 45, 80), material = Enum.Material.Foil },
+	{ id = "frost", name = "ИНЕЙ", price = 0, holiday = true, color = Color3.fromRGB(110, 225, 255), material = Enum.Material.Neon },
+} do
+	table.insert(Catalog.Camos, it)
+end
+
 Catalog.Chutes = {
 	{ id = "default", name = "ХАКИ", price = 0, color = Color3.fromRGB(85, 95, 60), material = Enum.Material.Fabric },
 	{ id = "white", name = "СНЕГ", price = 150, color = Color3.fromRGB(238, 240, 245), material = Enum.Material.Fabric },
@@ -31,6 +39,7 @@ Catalog.Chutes = {
 	{ id = "blue", name = "СИНИЙ", price = 200, color = Color3.fromRGB(40, 90, 200), material = Enum.Material.Fabric },
 	{ id = "black", name = "НОЧЬ", price = 250, color = Color3.fromRGB(25, 25, 30), material = Enum.Material.Fabric },
 	{ id = "neon", name = "НЕОН", price = 600, color = Color3.fromRGB(120, 255, 90), material = Enum.Material.Neon },
+	{ id = "holly", name = "ЁЛОЧНЫЙ", price = 0, holiday = true, color = Color3.fromRGB(30, 150, 85), material = Enum.Material.Foil },
 	{ id = "gold", name = "ЗОЛОТОЙ", price = 1200, color = Color3.fromRGB(240, 185, 60), material = Enum.Material.Foil },
 }
 
@@ -41,6 +50,7 @@ end
 -- можно ли надеть вещь: owned — куплена ли, level — уровень игрока
 function Catalog.available(item, owned, level)
 	if item.level then return level >= item.level end
+	if item.holiday then return owned == true end
 	return item.price == 0 or owned
 end
 

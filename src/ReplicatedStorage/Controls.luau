@@ -1,6 +1,6 @@
 -- Controls: действия с экранных кнопок телефона. Кнопки рисует TouchControls, а скрипты движения,
 -- оружия и HUD подписываются на нужное действие, так что логика одна и та же, что и у клавиш.
---   aim, reload, crouch, prone, sprint, plate, grenade, swap, deploy
+--   aim, reload, crouch, prone, sprint, plate, grenade, wall, swap, deploy
 local UIS = game:GetService("UserInputService")
 
 local Controls = {}

@@ -15,6 +15,7 @@ Players.PlayerAdded:Connect(function(player)
 		char:SetAttribute("Armor", PLATE_HP * MAX_PLATES_ON)
 		char:SetAttribute("Plates", START_PLATES)
 		char:SetAttribute("Grenades", 1) -- гранат на старте
+		char:SetAttribute("Walls", workspace:GetAttribute("MatchMode") == "Rush" and 1 or 0) -- снежных стенок
 		char:SetAttribute("Inserting", false)
 	end)
 end)

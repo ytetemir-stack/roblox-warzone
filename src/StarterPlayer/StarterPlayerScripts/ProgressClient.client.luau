@@ -33,7 +33,9 @@ local function corner(o, r) make("UICorner", { CornerRadius = UDim.new(0, r) }, 
 ---------------------------------------------------------------- панель
 local panel = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(280, 264), BackgroundColor3 = BG, BackgroundTransparency = 0.25, Visible = false }, gui)
 corner(panel, 8)
-if Controls.fitPhone(gui, 0.65) then -- между верхними кнопками и джойстиком
+local phone = Controls.fitPhone(gui, 0.65)
+if phone then -- между верхними кнопками и джойстиком, поэтому ниже и без лишних строк
+	panel.Size = UDim2.fromOffset(280, 220)
 	panel.AnchorPoint, panel.Position = Vector2.zero, UDim2.fromOffset(24, 60)
 end
 local levelLabel = text(panel, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 22), Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = GOLD })
@@ -52,16 +54,16 @@ local rankBg = make("Frame", { Position = UDim2.fromOffset(48, 84), Size = UDim2
 corner(rankBg, 3)
 local rankFill = make("Frame", { BorderSizePixel = 0 }, rankBg)
 corner(rankFill, 3)
-text(panel, { Position = UDim2.fromOffset(14, 102), Size = UDim2.new(1, -28, 0, 18), Font = Enum.Font.GothamBlack, TextSize = 13, Text = "ЗАДАНИЯ НА СЕГОДНЯ", TextColor3 = Color3.fromRGB(190, 195, 205) })
+text(panel, { Visible = not phone, Position = UDim2.fromOffset(14, 102), Size = UDim2.new(1, -28, 0, 18), Font = Enum.Font.GothamBlack, TextSize = 13, Text = "ЗАДАНИЯ НА СЕГОДНЯ", TextColor3 = Color3.fromRGB(190, 195, 205) })
 local rows = {}
 for i = 1, 3 do
-	local y = 82 + i * 42
+	local y = (phone and 56 or 82) + i * 42
 	rows[i] = {
 		name = text(panel, { Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 18) }),
 		sub = text(panel, { Position = UDim2.fromOffset(14, y + 18), Size = UDim2.new(1, -28, 0, 16), TextSize = 13, TextColor3 = Color3.fromRGB(160, 166, 180) }),
 	}
 end
-local streakLabel = text(panel, { Position = UDim2.fromOffset(14, 242), Size = UDim2.new(1, -28, 0, 16), TextSize = 13, TextColor3 = GOLD })
+local streakLabel = text(panel, { Visible = not phone, Position = UDim2.fromOffset(14, 242), Size = UDim2.new(1, -28, 0, 16), TextSize = 13, TextColor3 = GOLD })
 
 local function refresh()
 	local level = player:GetAttribute("Level")

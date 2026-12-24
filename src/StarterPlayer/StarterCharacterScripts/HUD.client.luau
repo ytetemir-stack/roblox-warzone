@@ -248,6 +248,7 @@ local function slotBox(x, w, key)
 end
 
 local grenadeSlot = slotBox(28, 60, "G")
+local wallSlot = slotBox(-38, 60, "T") -- снежные стенки
 local slots = {
 	slotBox(94, 110, "1"),
 	slotBox(210, 110, "2"),
@@ -453,6 +454,7 @@ local shownInMatch = nil
 local function showCombat(inMatch)
 	wp.Visible = armsAllowed()
 	grenadeSlot.box.Visible = inMatch and not Controls.isTouch() -- там число гранат стоит на кнопке
+	wallSlot.box.Visible = grenadeSlot.box.Visible and (char:GetAttribute("Walls") or 0) > 0
 	if inMatch == shownInMatch then return end
 	shownInMatch = inMatch
 	for _, part in { card, compass, compassMark, headingBox, killsLabel, aliveLabel } do part.Visible = inMatch end
@@ -524,6 +526,9 @@ RunService.RenderStepped:Connect(function(dt)
 	grenadeSlot.text.Text = string.format("%02d", char:GetAttribute("Grenades") or 0)
 	grenadeSlot.text.Font = FONT_NUM
 	grenadeSlot.text.TextSize = 18
+	wallSlot.text.Text = string.format("%02d", char:GetAttribute("Walls") or 0)
+	wallSlot.text.Font = FONT_NUM
+	wallSlot.text.TextSize = 18
 
 	-- компас
 	local look = camera.CFrame.LookVector

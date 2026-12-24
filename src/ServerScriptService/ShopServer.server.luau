@@ -72,6 +72,8 @@ shopRequest.OnServerInvoke = function(player, action, kind, id)
 	local owned = Catalog.available(item, Profiles.owns(player, itemKey), player:GetAttribute("Level") or 1)
 	if item.level and not owned then return false, "Откроется на уровне " .. item.level end
 
+	if item.holiday and not owned then return false, "Награда ивента" end
+
 	if action == "buy" then
 		if not owned then
 			if not Profiles.spend(player, item.price) then

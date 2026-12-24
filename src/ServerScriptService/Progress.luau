@@ -5,6 +5,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
+local Holiday = require(script.Parent:WaitForChild("Holiday"))
 local Ranks = require(RS:WaitForChild("Ranks"))
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 
@@ -124,11 +125,12 @@ function Progress.matchStarted(player)
 end
 
 -- Возвращает для экрана итогов { points, delta } или nil, если матч без ранга. place — место отряда на этот момент
-function Progress.rankDone(player, place, squads, kills, botKills)
+function Progress.rankDone(player, place, squads, kills, botKills, onlyBots)
 	local d = ready[player] and Profiles.get(player)
 	if not d or not d.rankFee then return nil end
 	local before = d.rank
-	d.rank = math.max(0, before + Ranks.gain(place, squads, kills, botKills) - d.rankFee)
+	local halved = onlyBots and Ranks.of(before).tier >= Ranks.PLAYERS_ONLY
+	d.rank = math.max(0, before + Ranks.gain(place, squads, kills, botKills, halved) - d.rankFee)
 	d.rankFee = nil
 	local tier = Ranks.of(d.rank).tier
 	if tier > d.rankBest then
@@ -148,6 +150,7 @@ function Progress.matchDone(player, info)
 	if not d then return 0 end
 	local xp = XP_MATCH + (info.kills - info.botKills) * XP_KILL + info.botKills * XP_BOT_KILL + (info.won and XP_WIN or 0)
 	addXP(player, d, xp)
+	Holiday.matchDone(player, info)
 	advance(player, d, "matches", 1)
 	advance(player, d, "kills", info.kills)
 	if info.won or (info.placement and info.placement <= 5) then advance(player, d, "top5", 1) end

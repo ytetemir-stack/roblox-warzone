@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Damage = require(script.Parent:WaitForChild("Damage"))
+local Walls = require(script.Parent:WaitForChild("Walls"))
 local grenadeEvent = RS:WaitForChild("GrenadeEvent")
 local hitEvent = RS:WaitForChild("HitEvent")
 
@@ -57,6 +58,7 @@ local function explode(pos, thrower)
 			end
 		end
 	end
+	Walls.blast(from, RADIUS, MAX_DAMAGE) -- после людей: стенка успевает их прикрыть
 end
 
 grenadeEvent.OnServerEvent:Connect(function(player, look)

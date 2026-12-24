@@ -114,7 +114,7 @@ local function reward(player, won, placement, place)
 	Profiles.addStat(player, "matches", 1)
 	if won then Profiles.addStat(player, "wins", 1) end
 	local xp = Progress.matchDone(player, { kills = kills, botKills = botKills, won = won, placement = placement })
-	local rank = Progress.rankDone(player, place, startSquads, kills, botKills)
+	local rank = Progress.rankDone(player, place, startSquads, kills, botKills, playerSquads <= 1)
 	task.spawn(Profiles.save, player)
 	matchEvent:FireClient(player, "result", {
 		won = won, placement = placement, kills = kills, credits = credits, xp = xp,

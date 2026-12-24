@@ -64,7 +64,16 @@ local EXACT = {
 	["АЛМАЗ III"] = "DIAMOND III", ["АЛМАЗ II"] = "DIAMOND II", ["АЛМАЗ I"] = "DIAMOND I",
 	["ЗОЛОТО III"] = "GOLD III", ["ЗОЛОТО II"] = "GOLD II", ["ЗОЛОТО I"] = "GOLD I", ["ЛЕГЕНДА"] = "LEGEND",
 
+	-- новогодний ивент и снежная стенка
+	["НОВОГОДНИЙ ИВЕНТ"] = "NEW YEAR EVENT", ["Снежинки дают за матчи, убийства и подарки на карте. Награды приходят сами"] = "Earn snowflakes from matches, kills and gifts on the map. Rewards are automatic",
+	["камуфляж"] = "gun camo", ["парашют"] = "parachute", ["кредиты"] = "credits", ["ПОЛУЧЕНО"] = "GOT IT", ["ПОДАРОК"] = "GIFT",
+	["КАРАМЕЛЬ"] = "CANDY", ["ИНЕЙ"] = "FROST", ["ЁЛОЧНЫЙ"] = "HOLLY",
+	['<font color="#96dcff">НАГРАДА ИВЕНТА</font>'] = '<font color="#96dcff">EVENT REWARD</font>', ["Награда ивента"] = "Event reward", ["собирай снежинки"] = "collect snowflakes",
+	["СНЕЖНАЯ СТЕНКА"] = "SNOW WALL", ["СТЕНКА"] = "WALL", ["ЗДЕСЬ СТЕНКА НЕ ВСТАНЕТ"] = "NO ROOM FOR A WALL HERE",
+
 	-- подсказки новичку
+	["Нажми ИГРАТЬ или встань в оранжевый круг ЗАРУБА"] = "Tap PLAY or step into the orange RUSH circle",
+	["Нажми F или встань в оранжевый круг ЗАРУБА, чтобы начать бой"] = "Press F or step into the orange RUSH circle to start fighting",
 	["Нажми ИГРАТЬ или встань в зелёный круг СОЛО"] = "Tap PLAY or step into the green SOLO circle",
 	["Нажми F или встань в зелёный круг СОЛО, чтобы начать матч"] = "Press F or step into the green SOLO circle to start a match",
 	["СМОТРЕТЬ БОЙ"] = "WATCH", ["[V]  СМОТРЕТЬ БОЙ"] = "[V]  WATCH", ["ХВАТИТ СМОТРЕТЬ"] = "STOP", ["[V]  ХВАТИТ СМОТРЕТЬ"] = "[V]  STOP", ["ДРУГОЙ БОЕЦ"] = "NEXT", ["[B]  ДРУГОЙ БОЕЦ"] = "[B]  NEXT",
@@ -114,6 +123,12 @@ local PATTERNS = {
 	{ "^Дней подряд: (%d+)$", "Day streak: %1" },
 	{ "^Задание «(.+)» готово  ·  %+(%d+)$", "Quest \"%1\" done  ·  +%2" },
 	{ "^НОВЫЙ УРОВЕНЬ: (%d+)  ·  %+(%d+) кредитов$", "LEVEL UP: %1  ·  +%2 credits" },
+	{ "^СНЕЖИНКИ: (%d+)$", "SNOWFLAKES: %1" },
+	{ "^%+(%d+) СНЕЖИНОК$", "+%1 SNOWFLAKES" },
+	{ "^НАГРАДА ИВЕНТА: %+(%d+) КРЕДИТОВ$", "EVENT REWARD: +%1 CREDITS" },
+	{ "^НАГРАДА ИВЕНТА: (.+)$", "EVENT REWARD: %1" },
+	{ "^ДО КОНЦА (%d+) д (%d+) ч$", "ENDS IN %1d %2h" },
+	{ "^ДО КОНЦА (%d+) ч (%d+) мин$", "ENDS IN %1h %2m" },
 	{ "^НОВЫЙ РАНГ: (.+)  ·  %+(%d+) кредитов$", "NEW RANK: %1  ·  +%2 credits" },
 	{ "^(.+)  ·  (%D+%d+) К РАНГУ$", "%1  ·  %2 RP" },
 	{ "^(.*)ЕЩЁ РАЗ: (.+)$", "%1PLAY AGAIN: %2" },

@@ -12,6 +12,7 @@ local TIERS = {
 	{ name = "АЛМАЗ", color = Color3.fromRGB(110, 165, 255), fee = 24 },
 	{ name = "ЛЕГЕНДА", color = Color3.fromRGB(255, 95, 85), fee = 30 },
 }
+Ranks.PLAYERS_ONLY = 4 -- с этого ранга победы над одними ботами почти не двигают вверх
 local STEP_NAMES = { "III", "II", "I" }
 
 -- ранг по очкам: { tier, name, color, fee, have, need }; у высшего ранга need = nil
@@ -30,11 +31,12 @@ function Ranks.of(points)
 	}
 end
 
--- очки за матч без учёта платы за вход. place — место отряда, squads — сколько отрядов было
-function Ranks.gain(place, squads, kills, botKills)
+-- очки за матч без учёта платы за вход. place — место отряда, squads — сколько отрядов было.
+-- halved: место стоит вдвое меньше (с Платины, если соперниками были одни боты)
+function Ranks.gain(place, squads, kills, botKills, halved)
 	local share = place / math.max(squads, 1)
 	local points = place == 1 and 50 or share <= 0.25 and 30 or share <= 0.5 and 15 or share <= 0.75 and 5 or 0
-	return points + math.min((kills - botKills) * 6 + botKills * 2, 30)
+	return (halved and points // 2 or points) + math.min((kills - botKills) * 6 + botKills * 2, 30)
 end
 
 return Ranks

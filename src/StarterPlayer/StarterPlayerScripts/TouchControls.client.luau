@@ -100,6 +100,7 @@ local move = {
 local sprint, sprintStroke = button("БЕГ", 262, 108, 52, press("sprint"))
 local plate = button("БРОНЯ", 60, 250, 52, press("plate"))
 local grenade = button("ГРАНАТА", 130, 265, 52, press("grenade"))
+local wall = button("СТЕНКА", 262, 170, 50, press("wall"))
 local match = { plate, grenade }
 -- сколько осталось: цифра в углу кнопки
 local function badge(f)
@@ -117,7 +118,7 @@ local function badge(f)
 	t.Parent = f
 	return t
 end
-local plateCount, grenadeCount = badge(plate), badge(grenade)
+local plateCount, grenadeCount, wallCount = badge(plate), badge(grenade), badge(wall)
 local deploy, _, deployText = button("ПРЫГНУТЬ", 150, 130, 100, press("deploy"))
 
 local function show(list, visible)
@@ -147,6 +148,9 @@ RunService.RenderStepped:Connect(function()
 	sprint.Visible = ground
 	show(move, ground and (inMatch or gun ~= nil)) -- в лобби на этом месте кнопка ИГРАТЬ
 	show(match, ground and inMatch)
+	local walls = char and char:GetAttribute("Walls") or 0
+	wall.Visible = ground and inMatch and walls > 0 -- нет стенок, нет и кнопки
+	wallCount.Text = tostring(walls)
 	if char then
 		plateCount.Text = tostring(char:GetAttribute("Plates") or 0)
 		grenadeCount.Text = tostring(char:GetAttribute("Grenades") or 0)

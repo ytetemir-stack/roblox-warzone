@@ -26,6 +26,41 @@ end
 SHAPES.Pine = pine(0.95, { { 4, 14, 8 }, { 9.5, 19, 6.4 }, { 15, 25, 4.6 } })
 SHAPES.PineTall = pine(0.8, { { 4, 13, 6.2 }, { 9, 18, 5.3 }, { 14, 23, 4.3 }, { 19, 28, 3.3 }, { 24, 32, 2.2 } })
 
+-- новогодняя ёлка для лобби: без снега, с шарами по краям ярусов, звездой и подарками под ней.
+-- Одной сеткой не влезает в лимит Роблокса, поэтому шары отдельно: собери обе и сложи детали в одну модель
+do
+	local balls = {}
+	local tree = { { "turn", "bark", { -0.6, 1.3, 0.5, 1.1, 6, 0.9 }, 4, 0.06 } }
+	local paints = { "red", "yellow", "cyan", "orange", "white" }
+	for i, t in { { 3.5, 12, 8 }, { 8.5, 16.5, 6.4 }, { 13, 21, 4.8 }, { 17.5, 26, 3.2 } } do
+		local low, h, r = t[1], t[2] - t[1], t[3]
+		table.insert(tree, { "turn", i % 2 == 1 and "pine2" or "pine", { low + h * 0.14, r * 0.2, low, r * 0.94, low + h * 0.05, r, low + h * 0.55, r * 0.5, t[2], 0.05 }, 5, 0.05 })
+		local count = 11 - i * 2
+		for k = 0, count - 1 do
+			local a = (k + i * 0.4) / count * 2 * math.pi
+			table.insert(balls, { "ball", paints[(k + i) % #paints + 1], 0.62, math.cos(a) * r * 0.97, low + h * 0.06, math.sin(a) * r * 0.97 })
+			if k % 3 == 0 then
+				local b = a + math.pi / count
+				table.insert(balls, { "ball", paints[(k + i + 2) % #paints + 1], 0.45, math.cos(b) * r * 0.68, low + h * 0.42, math.sin(b) * r * 0.68 })
+			end
+		end
+	end
+	local star = {}
+	for k = 0, 9 do
+		local a, r = math.rad(90 + k * 36), k % 2 == 0 and 2 or 0.9
+		table.insert(star, math.cos(a) * r)
+		table.insert(star, 27.2 + math.sin(a) * r)
+	end
+	table.insert(tree, { "ex", "yellow", 0.6, 0.12, 0, star })
+	for _, g in { { 5.6, 3, 1.5, "red2" }, { 4, -5, 1.9, "blue" }, { -5.5, 3.6, 1.7, "orange" }, { -3.6, -5.4, 1.3, "cyan" }, { 0.6, 6.6, 1.2, "yellow" } } do
+		local x, side, s, paint = g[1], g[2], g[3], g[4]
+		table.insert(tree, { "ex", paint, s * 2, 0.12, side, { x - s, 0, x + s, 0, x + s, s * 1.6, x - s, s * 1.6 } })
+		table.insert(tree, { "ex", "white", s * 2.08, 0.04, side, { x - s * 0.2, 0, x + s * 0.2, 0, x + s * 0.2, s * 1.66, x - s * 0.2, s * 1.66 } })
+		table.insert(tree, { "ex", "white", s * 0.4, 0.04, side, { x - s * 1.04, 0, x + s * 1.04, 0, x + s * 1.04, s * 1.66, x - s * 1.04, s * 1.66 } })
+	end
+	SHAPES.HolidayTree, SHAPES.HolidayBalls = tree, balls
+end
+
 local function circle(x, y, r)
 	local out = {}
 	for i = 0, 15 do

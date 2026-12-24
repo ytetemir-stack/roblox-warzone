@@ -4,6 +4,8 @@
 --   патроны  — запас для всех твоих стволов
 --   пластины — максимум 8 в кармане
 --   гранаты  — максимум 3
+--   снежная стенка — укрытие, которое ставят перед собой (модуль Walls), максимум 3
+--   подарок  — снежинки новогоднего ивента (модуль Holiday), только пока он идёт
 --   ящик снабжения — стоит только в местах за городом (точки SupplySpot в Map.Places), внутри мощный ствол, броня, патроны и граната
 --   посылка с воздуха — такой же ящик, но с двойным содержимым; падает в середине матча в следующую зону
 -- Когда игрок умирает, его оружие, патроны и пластины выпадают на землю.
@@ -13,7 +15,9 @@ local SS = game:GetService("ServerStorage")
 
 local Ammo = require(script.Parent:WaitForChild("Ammo"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
+local Holiday = require(script.Parent:WaitForChild("Holiday"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local HolidayTrack = require(RS:WaitForChild("HolidayTrack"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
 local weaponsFolder = SS:WaitForChild("Weapons")
 local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
@@ -21,6 +25,8 @@ local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
 local MAX_WEAPONS = 2
 local MAX_PLATES = 8
 local MAX_GRENADES = 3
+local MAX_WALLS = 3
+local GIFT_CHANCE = 0.07     -- шанс, что вместо обычного предмета на точке подарок
 local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
 local SUPPLY_CHANCE = 0.3   -- один ящик снабжения в каждом месте есть всегда, остальные с таким шансом
 local SUPPLY_WEAPONS = { "LMG", "Sniper", "DMR", "Rifle" }
@@ -39,6 +45,7 @@ local LOOT_TABLE = {
 	{ kind = "ammo", weight = 26 },
 	{ kind = "plate", weight = 26 },
 	{ kind = "grenade", weight = 12 },
+	{ kind = "wall", weight = 10 },
 }
 
 local COLORS = {
@@ -47,6 +54,8 @@ local COLORS = {
 	plate = Color3.fromRGB(120, 190, 255),
 	grenade = Color3.fromRGB(120, 220, 120),
 	crate = Color3.fromRGB(255, 110, 40),
+	wall = Color3.fromRGB(190, 225, 255),
+	gift = Color3.fromRGB(255, 80, 110),
 }
 
 local lootFolder = workspace:FindFirstChild("Loot") or Instance.new("Folder")
@@ -75,7 +84,7 @@ local function itemName(kind, id)
 		local t = weaponsFolder:FindFirstChild(id)
 		return t and t:GetAttribute("DisplayName") or id
 	end
-	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА", crate = "ЯЩИК СНАБЖЕНИЯ" })[kind] or kind
+	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА", crate = "ЯЩИК СНАБЖЕНИЯ", wall = "СНЕЖНАЯ СТЕНКА", gift = "ПОДАРОК" })[kind] or kind
 end
 
 local pickup -- объявлена ниже
@@ -83,7 +92,7 @@ local AUTO_PICKUP = 5     -- на каком расстоянии патроны
 local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
 ---------------------------------------------------------------- предмет на земле
-local LOOT_MODELS = { ammo = "Ammo", plate = "Plate", grenade = "Grenade", crate = "Crate" } -- имена в ReplicatedStorage.LootModels
+local LOOT_MODELS = { ammo = "Ammo", plate = "Plate", grenade = "Grenade", crate = "Crate", wall = "WallItem", gift = "Gift" } -- имена в ReplicatedStorage.LootModels
 
 -- кладёт на землю модель предмета (только вид, без столкновений)
 local function addLook(model, cf, parent)
@@ -133,6 +142,9 @@ local function spawnLoot(kind, id, pos)
 		item.Size = Vector3.new(1.8, 2.2, 0.35)
 		item.Color = Color3.fromRGB(90, 150, 210)
 		item.CFrame = CFrame.new(pos + Vector3.new(0, -0.35, 0)) * CFrame.Angles(math.rad(-15), rng:NextNumber(0, 6.28), 0)
+	elseif kind == "gift" or kind == "wall" then
+		item.Size = Vector3.new(1.6, 1.6, 1.6)
+		item.CFrame = CFrame.new(pos + Vector3.new(0, -0.7, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
 	elseif kind == "crate" then
 		item.Size = Vector3.new(5, 3.2, 3.8)
 		item.CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
@@ -322,6 +334,15 @@ pickup = function(player, m)
 			char:SetAttribute("Grenades", g + 1)
 			ok = true
 		end
+	elseif kind == "wall" then
+		local w = char:GetAttribute("Walls") or 0
+		if w < MAX_WALLS then
+			char:SetAttribute("Walls", w + 1)
+			ok = true
+		end
+	elseif kind == "gift" then
+		Holiday.give(player, HolidayTrack.GIFT)
+		ok = true
 	elseif kind == "crate" then
 		-- содержимое ложится на место ящика; патроны и броня подберутся сами, если подойти
 		local floor = m.PrimaryPart.Position - Vector3.new(0, 0.1, 0)
@@ -486,9 +507,11 @@ end)
 local function spawnAll()
 	lootFolder:ClearAllChildren()
 	local spawned = 0
+	local gifts = Holiday.active()
 	for i, spot in spots:GetChildren() do
 		if rng:NextNumber() < SPAWN_CHANCE then
 			local e = roll()
+			if gifts and rng:NextNumber() < GIFT_CHANCE then e = { kind = "gift" } end
 			spawnLoot(e.kind, e.id, spot.Position)
 			spawned += 1
 		end
