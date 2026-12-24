@@ -7,6 +7,7 @@
 --   body — цвет, высота, сдвиг вбок, профиль { x, радиус, x, радиус, ... }
 --   turn — цвет, профиль { y, радиус, ... }, число волн по краю, глубина волн, свисание (ёлки)
 --   slab — цвет, низ, верх, контур сверху { x, вбок, ... }, насколько контур уже внизу (палубы, корпус корабля)
+--   lump — цвет, длина вдоль стены, вынос от стены, высота, номер рисунка: сугроб, прижатый к стене (стена при x = 0)
 --   roll = угол, around = высота: повернуть форму вокруг продольной оси на этой высоте (так выгнут купол парашюта)
 local GunBuilder = {}
 
@@ -524,7 +525,28 @@ local function slab(mesh, y0, y1, flat, taper)
 	end
 end
 
+-- сугроб у стены: у стены высокий, к краям и наружу сходит на нет. Задней стороны нет, её закрывает стена
+local function lump(mesh, length, depth, height, seed)
+	local ACROSS, OUT = 14, 6
+	local rows = {}
+	for i = 0, ACROSS do
+		local u = i / ACROSS * 2 - 1
+		local fade = math.max(1 - u * u, 0)
+		local wave = 1 + 0.22 * math.sin(u * 5 + seed * 2.1) + 0.1 * math.sin(u * 11 + seed)
+		rows[i] = {}
+		for k = 0, OUT do
+			local v = k / OUT
+			local y = height * fade ^ 0.7 * wave * (1 - v) ^ 1.5 * (1 + 0.5 * v)
+			rows[i][k] = add(mesh, v * depth * (0.35 + 0.65 * math.sqrt(fade)) * (0.85 + 0.15 * wave), u * length / 2, y - 0.25 * v)
+		end
+	end
+	for i = 0, ACROSS - 1 do
+		for k = 0, OUT - 1 do quad(mesh, rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]) end
+	end
+end
+
 local MAKE = {
+	lump = function(mesh, s) lump(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	slab = function(mesh, s) slab(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	turn = function(mesh, s) turn(mesh, s[3], s[4], s[5], s[6] or 0) end,
 	ex = function(mesh, s) extrude(mesh, s[3], s[4], s[5], s[6]) end,
