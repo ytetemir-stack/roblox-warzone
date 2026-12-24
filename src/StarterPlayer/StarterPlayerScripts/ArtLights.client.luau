@@ -13,26 +13,35 @@ if Controls.isTouch() then
 	for _, d in art:GetDescendants() do thin(d) end
 	art.DescendantAdded:Connect(thin)
 	local level = {} -- 0 видно всё, 1 спрятана мелочь, 2 спрятаны и рамы с сугробами
+	local function show(p, now)
+		local kind = KIND[p.Name] or 1
+		if kind > 0 and p:IsA("BasePart") then p.LocalTransparencyModifier = now >= kind and 1 or 0 end
+	end
 	while true do
-		local eye = workspace.CurrentCamera.CFrame.Position
+		local seen = 0
 		for _, place in art:GetChildren() do
 			for _, group in place:GetChildren() do
-				local d, was = (group:GetPivot().Position - eye).Magnitude, level[group] or 0
-				local now = d > LARGE - (was == 2 and SLACK or 0) and 2 or d > SMALL - (was >= 1 and SLACK or 0) and 1 or 0
-				if now > 0 or was > 0 then
-					level[group] = now > 0 and now or nil
-					-- спрятанные обходим каждый раз: детали подгружаются не сразу
-					for _, p in group:GetChildren() do
-						local kind = KIND[p.Name] or 1
-						if kind > 0 and p:IsA("BasePart") then p.LocalTransparencyModifier = now >= kind and 1 or 0 end
-					end
+				local was = level[group]
+				if not was then
+					was = 0
+					level[group] = 0
+					-- детали подгружаются не сразу: новая сразу получает вид своего дома
+					group.ChildAdded:Connect(function(p) show(p, level[group] or 0) end)
 				end
+				local d = (group:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+				local now = d > LARGE - (was == 2 and SLACK or 0) and 2 or d > SMALL - (was >= 1 and SLACK or 0) and 1 or 0
+				if now ~= was then
+					level[group] = now
+					for _, p in group:GetChildren() do show(p, now) end
+				end
+				seen += 1
+				if seen % 10 == 0 then task.wait() end -- порциями по кадрам, чтобы не было рывков
 			end
 		end
 		for group in level do
 			if not group.Parent then level[group] = nil end
 		end
-		task.wait(0.5)
+		task.wait(0.2)
 	end
 end
 
