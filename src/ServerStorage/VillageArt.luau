@@ -9,8 +9,9 @@ local M = Enum.Material
 
 local VillageArt = {}
 
-COLORS.drift = { 238, 244, 255 }
-COLORS.print = { 176, 198, 230 }
+COLORS.snow = { 240, 246, 255 }
+COLORS.drift = { 222, 230, 244 }
+COLORS.print = { 138, 160, 204 }
 COLORS.icicle = { 196, 230, 255 }
 COLORS.frame = { 246, 240, 226 }
 COLORS.leaf = { 40, 122, 80 }
@@ -42,7 +43,7 @@ do
 		table.insert(edge, 5 - i * 10 / 12)
 		table.insert(edge, -0.3 - 0.22 * math.sin(i * 2.1) - 0.14 * math.sin(i * 4.7))
 	end
-	SHAPES.SnowLip = { { "ex", "snow", 0.9, 0.2, 0, edge } }
+	SHAPES.SnowLip = { { "ex", "snow", 0.9, 0.02, 0, edge } }
 	for i = 0, 11 do
 		local x, long = -4.6 + i * 0.84 + 0.2 * math.sin(i * 4.1), 0.55 + 0.75 * math.abs(math.sin(i * 2.3))
 		table.insert(icicles, { "ex", "icicle", 0.2, 0, 0, { x - 0.13, 0, x + 0.13, 0, x + 0.02, -long, x - 0.02, -long } })
@@ -58,7 +59,7 @@ for i = 0, 9 do
 	table.insert(SHAPES.GarlandWire, { "ex", "dark", 0.07, 0, 0, { a, sag(a), b, sag(b), b, sag(b) + 0.07, a, sag(a) + 0.07 } })
 	local x, y = a + 0.5, sag(a + 0.5)
 	local paint = ({ "red", "yellow", "cyan", "orange" })[i // 2 % 4 + 1]
-	table.insert(i % 2 == 0 and SHAPES.GarlandA or SHAPES.GarlandB, { "ex", paint, 0.36, 0.08, 0, { x - 0.16, y, x + 0.16, y, x + 0.24, y - 0.3, x, y - 0.6, x - 0.24, y - 0.3 } })
+	table.insert(i % 2 == 0 and SHAPES.GarlandA or SHAPES.GarlandB, { "ex", paint, 0.36, 0.02, 0, { x - 0.16, y, x + 0.16, y, x + 0.24, y - 0.3, x, y - 0.6, x - 0.24, y - 0.3 } })
 end
 
 SHAPES.Wreath = { { "ring", "leaf", 0.85, 0.28, 0, 0, 0 }, box("red2", 0.7, 0, 0.1, -1.2, 0.45, -0.6, 0.06) }
@@ -69,8 +70,8 @@ for i = 0, 7 do
 	local x, side, oval = -5.6 + i * 1.6, i % 2 == 0 and 0.45 or -0.45, {}
 	for k = 0, 7 do
 		local a = k / 8 * 2 * math.pi
-		table.insert(oval, x + math.cos(a) * 0.55)
-		table.insert(oval, side + math.sin(a) * 0.27)
+		table.insert(oval, x + math.cos(a) * 0.62)
+		table.insert(oval, side + math.sin(a) * 0.34)
 	end
 	table.insert(SHAPES.Footprints, { "slab", "print", 0, 0.03, oval, 0 })
 end
@@ -133,10 +134,10 @@ local function chimneySmoke(parent, chimney)
 	a.CFrame = CFrame.new(chimney.Position + Vector3.new(0, chimney.Size.Y / 2 + 0.8, 0))
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(Color3.fromRGB(232, 226, 224), Color3.fromRGB(206, 214, 230))
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 6) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.6, 0.7), NumberSequenceKeypoint.new(1, 1) })
-	e.Lifetime, e.Rate, e.Speed, e.SpreadAngle = NumberRange.new(5, 7), 2.5, NumberRange.new(3, 4.5), Vector2.new(6, 6)
+	e.Color = ColorSequence.new(Color3.fromRGB(196, 186, 184), Color3.fromRGB(226, 226, 236))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.8), NumberSequenceKeypoint.new(1, 8) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime, e.Rate, e.Speed, e.SpreadAngle = NumberRange.new(5, 7), 4, NumberRange.new(3, 4.5), Vector2.new(6, 6)
 	e.RotSpeed, e.Rotation, e.Acceleration = NumberRange.new(-12, 12), NumberRange.new(0, 360), Vector3.new(0.7, 0, 0.3)
 	e.Parent = a
 	a.Parent = parent
@@ -150,7 +151,7 @@ local function glow(parent, cf, size, range)
 	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 	if range then
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 178, 92), range, 1.6, false
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 178, 92), range, 0.8, false
 		light.Parent = p
 	end
 	p.Parent = parent
@@ -188,11 +189,13 @@ local function dressHouse(folder, house, index, rng)
 		local out, along, length = side[1], side[1]:Cross(Vector3.yAxis), side[3]
 		local count = math.max(math.round(length / 8), 1)
 		for i = 1, count do
-			local t = (i - 0.5) / count * length - length / 2
+			local long = length / count * (side[4] and 1.1 or 2) -- соседние перекрываются, у двери нет
+			local reach = math.max(length / 2 + 0.8 - long / 2, 0) -- за угол дома не вылезаем
+			local t = math.clamp((i - 0.5) / count * length - length / 2, -reach, reach)
 			if not (side[4] and math.abs(t) < 8) then
 				local p = ground((cf * CFrame.new(out * side[2] / 2 + along * t)).Position)
-				local tall = rng:NextNumber(0.7, 1.3)
-				put(folder, "Drift" .. rng:NextInteger(1, 3), facing(p - Vector3.yAxis * 0.1, cf:VectorToWorldSpace(out)), Vector3.new(length / count / 10 * 1.35, tall, rng:NextNumber(0.8, 1.25)))
+				local tall = rng:NextNumber(0.55, 1)
+				put(folder, "Drift" .. rng:NextInteger(1, 3), facing(p - Vector3.yAxis * 0.1, cf:VectorToWorldSpace(out)), Vector3.new(long / 10, tall, rng:NextNumber(0.8, 1.25)))
 			end
 		end
 	end
@@ -264,7 +267,7 @@ end
 
 ---------------------------------------------------------------- оттенки снега
 -- Свои слоты рельефа: протоптанная дорожка, голубоватый и тёплый снег. Форма земли не меняется, только цвет.
-local SHADES = { [40] = Color3.fromRGB(186, 200, 226), [41] = Color3.fromRGB(202, 218, 246), [42] = Color3.fromRGB(236, 236, 238) }
+local SHADES = { [40] = Color3.fromRGB(180, 194, 222), [41] = Color3.fromRGB(196, 212, 242), [42] = Color3.fromRGB(236, 236, 238) }
 local PATH, COOL, WARM = 40, 41, 42
 
 -- pick(x, z) возвращает слот или nil (обычный снег)
@@ -305,11 +308,11 @@ end
 -- Свет общий на всю карту, поэтому look только меняет его в редакторе. Прежние значения лежат в атрибутах, look("old") вернёт их.
 local LOOKS = {
 	warm = {
-		Lighting = { ClockTime = 15.4, Brightness = 2.9, ExposureCompensation = -0.25, Ambient = Color3.fromRGB(92, 100, 138), OutdoorAmbient = Color3.fromRGB(112, 128, 182), ColorShift_Top = Color3.fromRGB(70, 34, 0), ShadowSoftness = 0.2 },
+		Lighting = { ClockTime = 15.4, Brightness = 2.9, ExposureCompensation = -0.45, Ambient = Color3.fromRGB(104, 108, 136), OutdoorAmbient = Color3.fromRGB(128, 138, 176), ColorShift_Top = Color3.fromRGB(64, 34, 4), ShadowSoftness = 0.2 },
 		Atmosphere = { Color = Color3.fromRGB(255, 226, 206), Decay = Color3.fromRGB(150, 172, 226), Haze = 1.1, Glare = 0.25 },
-		BloomEffect = { Intensity = 0.45, Size = 28, Threshold = 1.5 },
+		BloomEffect = { Intensity = 0.35, Size = 28, Threshold = 1.8 },
 		SunRaysEffect = { Intensity = 0.07, Spread = 0.6 },
-		ColorCorrectionEffect = { Brightness = 0, Contrast = 0.12, Saturation = 0.2, TintColor = Color3.fromRGB(255, 250, 244) },
+		ColorCorrectionEffect = { Brightness = 0, Contrast = 0.1, Saturation = 0.12, TintColor = Color3.fromRGB(255, 250, 244) },
 	},
 }
 
