@@ -75,7 +75,12 @@ for i = 0, 7 do
 	table.insert(SHAPES.Footprints, { "slab", "print", 0, 0.03, oval, 0 })
 end
 
-VillageArt.Names = { "Drift1", "Drift2", "Drift3", "Mound", "WindowBlue", "WindowRed", "WindowGreen", "SnowLip", "Icicles", "GarlandWire", "GarlandA", "GarlandB", "Wreath", "Lantern", "Footprints" }
+SHAPES.LampPost = {
+	box("dark", 0.5, 0, -0.25, -0.5, 0.25, 11, 0.06), box("dark", 1, 0, -0.5, -0.5, 0.5, 0.9, 0.08), box("dark", 0.25, 0, 0, 10.2, 2.2, 10.5),
+	box("dark", 1.1, 0, 1.4, 9.7, 2.5, 9.9), box("dark", 1.1, 0, 1.4, 8.3, 2.5, 8.5), box("snow", 1.2, 0, 1.35, 9.85, 2.55, 10.2, 0.12), box("snow", 0.8, 0, -0.4, 10.95, 0.4, 11.25, 0.1),
+}
+
+VillageArt.Names = { "Drift1", "Drift2", "Drift3", "Mound", "WindowBlue", "WindowRed", "WindowGreen", "SnowLip", "Icicles", "GarlandWire", "GarlandA", "GarlandB", "Wreath", "Lantern", "Footprints", "LampPost" }
 
 function VillageArt.model(name, toContent)
 	local model = GunBuilder.build(name, nil, toContent, Enum.CollisionFidelity.Box)
@@ -137,9 +142,43 @@ local function chimneySmoke(parent, chimney)
 	a.Parent = parent
 end
 
+-- тёплый светящийся кубик; range — дальность света, без него только светится сам
+local function glow(parent, cf, size, range)
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.Size, p.CFrame = "LanternGlow", true, size, cf
+	p.Material, p.Color = M.Neon, Color3.fromRGB(255, 206, 120)
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	if range then
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 178, 92), range, 1.6, false
+		light.Parent = p
+	end
+	p.Parent = parent
+end
+
+-- гирлянда от a до b: цепочка провисающих пролётов примерно по 10 стадов
+local function garland(folder, a, b)
+	local count = math.max(math.round((b - a).Magnitude / 10), 1)
+	local stretch = Vector3.new(1, 1, (b - a).Magnitude / count / 10)
+	for i = 1, count do
+		local cf = CFrame.lookAt(a:Lerp(b, (i - 0.5) / count), b)
+		for _, name in { "GarlandWire", "GarlandA", "GarlandB" } do put(folder, name, cf, stretch) end
+	end
+end
+
+-- пол первого этажа: у двухэтажного дома деталей Floor несколько, нужна самая нижняя
+local function baseOf(house)
+	local base = house:FindFirstChild("Base")
+	if base then return base end
+	for _, p in house:GetChildren() do
+		if p.Name == "Floor" and (not base or p.Position.Y < base.Position.Y) then base = p end
+	end
+	return base
+end
+
 -- украшает один дом: Model с деталями WinterBuilder.house или cabin
 local function dressHouse(folder, house, index, rng)
-	local floor = house:FindFirstChild("Base") or house:FindFirstChild("Floor")
+	local floor = baseOf(house)
 	if not floor then return end
 	local cf, size = floor.CFrame, floor.Size
 	local shutters = ({ "WindowBlue", "WindowRed", "WindowGreen" })[index % 3 + 1]
@@ -178,9 +217,9 @@ local function dressHouse(folder, house, index, rng)
 				local stretch = Vector3.new(1, 1, p.Size.Z / pieces / 10)
 				put(folder, "SnowLip", run, stretch)
 				put(folder, "Icicles", run * CFrame.new(0, -0.3, 0), stretch)
-				local wire = run * CFrame.new(0, -0.7, 0) + Vector3.new(out.X, 0, out.Z).Unit * -0.5
-				for _, name in { "GarlandWire", "GarlandA", "GarlandB" } do put(folder, name, wire, stretch) end
 			end
+			local inside = Vector3.new(out.X, 0, out.Z).Unit * -0.5 - Vector3.yAxis * 0.7
+			garland(folder, (eave * CFrame.new(0, 0, -p.Size.Z / 2)).Position + inside, (eave * CFrame.new(0, 0, p.Size.Z / 2)).Position + inside)
 		end
 	end
 
@@ -189,14 +228,23 @@ local function dressHouse(folder, house, index, rng)
 	local door = cf * CFrame.new(4.2, 7.2, -size.Z / 2 + (house.Name == "Cabin" and 1 or 0))
 	put(folder, "Lantern", facing(door.Position, front))
 	put(folder, "Wreath", facing((door * CFrame.new(-4.2, 3, 0)).Position, front) * CFrame.Angles(math.rad(-90), 0, 0))
-	local glow = Instance.new("Part")
-	glow.Name, glow.Anchored, glow.Size, glow.Material, glow.Color = "LanternGlow", true, Vector3.new(0.6, 0.85, 0.6), M.Neon, Color3.fromRGB(255, 206, 120)
-	glow.CanCollide, glow.CanQuery, glow.CanTouch, glow.CastShadow = false, false, false, false
-	glow.CFrame = facing(door.Position, front) * CFrame.new(0, 0.5, -1.05)
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 186, 104), 20, 1.6, false
-	light.Parent = glow
-	glow.Parent = folder
+	glow(folder, facing(door.Position, front) * CFrame.new(0, 0.5, -1.05), Vector3.new(0.6, 0.85, 0.6), 20)
+
+	-- угловые доски темнее стен: дом перестаёт быть гладкой коробкой
+	local wall = house:FindFirstChild("Wall")
+	local cabin = house.Name == "Cabin"
+	local w, d = size.X / 2 - (cabin and 1 or 0), size.Z / 2 - (cabin and 1 or 0)
+	local height = cabin and 10 or 24
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local post = Instance.new("Part")
+			post.Name, post.Anchored, post.Material, post.Size = "Corner", true, M.Wood, Vector3.new(1.5, height, 1.5)
+			post.Color = wall.Color:Lerp(Color3.fromRGB(120, 70, 44), 0.7)
+			post.CFrame = cf * CFrame.new(x * (w - 0.5), size.Y / 2 + height / 2, z * (d - 0.5))
+			post.CanCollide, post.CanQuery, post.CanTouch, post.CastShadow = false, false, false, false
+			post.Parent = folder
+		end
+	end
 end
 
 -- следы от двери к середине деревни
@@ -214,7 +262,77 @@ local function trail(folder, from, to, rng)
 	end
 end
 
-function VillageArt.dress(houses, center, name)
+---------------------------------------------------------------- оттенки снега
+-- Свои слоты рельефа: протоптанная дорожка, голубоватый и тёплый снег. Форма земли не меняется, только цвет.
+local SHADES = { [40] = Color3.fromRGB(186, 200, 226), [41] = Color3.fromRGB(202, 218, 246), [42] = Color3.fromRGB(236, 236, 238) }
+local PATH, COOL, WARM = 40, 41, 42
+
+-- pick(x, z) возвращает слот или nil (обычный снег)
+local function paint(center, radius, pick)
+	local terrain = workspace.Terrain
+	for slot, tint in SHADES do terrain:SetMaterialSlot(slot, M.Snow, "CartoonSnow", tint) end
+	local low, high = center - Vector3.new(radius, 24, radius), center + Vector3.new(radius, 24, radius)
+	local region = Region3.new(low, high):ExpandToGrid(4)
+	local origin = region.CFrame.Position - region.Size / 2
+	local voxels = terrain:ReadVoxelChannels(region, 4, { "SolidMaterial", "SolidMaterialIndex", "SolidOccupancy" })
+	local index, material, size = voxels.SolidMaterialIndex, voxels.SolidMaterial, voxels.Size
+	local snow
+	for x = 1, size.X do
+		for y = 1, size.Y do
+			for z = 1, size.Z do
+				if material[x][y][z] == M.Snow then snow = snow or index[x][y][z] end
+			end
+		end
+	end
+	assert(snow, "здесь нет снега")
+	for x = 1, size.X do
+		for z = 1, size.Z do
+			local slot = pick(origin.X + x * 4 - 2, origin.Z + z * 4 - 2) or snow
+			for y = 1, size.Y do
+				local now = index[x][y][z]
+				if now == snow or SHADES[now] then index[x][y][z] = slot end
+			end
+		end
+	end
+	terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = index, SolidOccupancy = voxels.SolidOccupancy })
+end
+
+function VillageArt.unpaint(center, radius)
+	paint(center, radius, function() return nil end)
+end
+
+---------------------------------------------------------------- свет
+-- Свет общий на всю карту, поэтому look только меняет его в редакторе. Прежние значения лежат в атрибутах, look("old") вернёт их.
+local LOOKS = {
+	warm = {
+		Lighting = { ClockTime = 15.4, Brightness = 2.9, ExposureCompensation = -0.25, Ambient = Color3.fromRGB(92, 100, 138), OutdoorAmbient = Color3.fromRGB(112, 128, 182), ColorShift_Top = Color3.fromRGB(70, 34, 0), ShadowSoftness = 0.2 },
+		Atmosphere = { Color = Color3.fromRGB(255, 226, 206), Decay = Color3.fromRGB(150, 172, 226), Haze = 1.1, Glare = 0.25 },
+		BloomEffect = { Intensity = 0.45, Size = 28, Threshold = 1.5 },
+		SunRaysEffect = { Intensity = 0.07, Spread = 0.6 },
+		ColorCorrectionEffect = { Brightness = 0, Contrast = 0.12, Saturation = 0.2, TintColor = Color3.fromRGB(255, 250, 244) },
+	},
+}
+
+function VillageArt.look(name)
+	local lighting = game:GetService("Lighting")
+	for class, props in LOOKS.warm do
+		local object = class == "Lighting" and lighting or lighting:FindFirstChildOfClass(class)
+		for key, value in props do
+			local saved = "Old" .. key
+			if object:GetAttribute(saved) == nil then object:SetAttribute(saved, object[key]) end
+			if name == "old" then
+				object[key] = object:GetAttribute(saved)
+				object:SetAttribute(saved, nil)
+			else
+				object[key] = LOOKS[name][class][key]
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- вся деревня
+-- lamps — точки фонарей { x, z }, strings — концы гирлянд от верхушки ёлки { x, y, z }, top — верхушка
+function VillageArt.dress(houses, center, name, extra)
 	VillageArt.clear(name)
 	local rng = Random.new(2027)
 	local art = workspace.Map:FindFirstChild("Art") or Instance.new("Folder")
@@ -225,9 +343,40 @@ function VillageArt.dress(houses, center, name)
 	folder.Parent = art
 	for i, house in houses do
 		dressHouse(folder, house, i, rng)
-		local floor = house:FindFirstChild("Base") or house:FindFirstChild("Floor")
+		local floor = baseOf(house)
 		if floor then trail(folder, (floor.CFrame * CFrame.new(0, 0, -floor.Size.Z / 2 - 3)).Position, center, rng) end
 	end
+	for _, l in extra.lamps do
+		local p = ground(Vector3.new(l[1], 0, l[2]))
+		local cf = facing(p, center - p)
+		local post = put(folder, "LampPost", cf)
+		post.CanCollide, post.CanQuery = true, true
+		glow(folder, cf * CFrame.new(0, 9.1, -1.95), Vector3.new(0.8, 1.2, 0.8), 30)
+	end
+	for _, e in extra.strings do garland(folder, extra.top, e) end
+	for _, m in extra.mounds do
+		put(folder, "Mound", CFrame.new(ground(Vector3.new(m[1], 0, m[2]))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Vector3.new(rng:NextNumber(0.8, 1.6), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.6, 1)))
+	end
+	-- дорожки от дверей и круг у ёлки протоптаны, вокруг пятна холодного и тёплого снега
+	local doors = {}
+	for _, house in houses do
+		local floor = baseOf(house)
+		if floor then table.insert(doors, (floor.CFrame * CFrame.new(0, 0, -floor.Size.Z / 2 - 3)).Position) end
+	end
+	paint(center, 130, function(x, z)
+		local p = Vector3.new(x, 0, z)
+		local middle = Vector3.new(center.X, 0, center.Z)
+		if (p - middle).Magnitude < 24 then return PATH end
+		for _, door in doors do
+			local a = Vector3.new(door.X, 0, door.Z)
+			local line = middle - a
+			local t = math.clamp((p - a):Dot(line) / line:Dot(line), 0, 1)
+			if (a + line * t - p).Magnitude < 3.4 then return PATH end
+		end
+		if (p - middle).Magnitude > 120 then return nil end
+		local n = math.noise(x / 34, z / 34, 7)
+		return n > 0.16 and COOL or n < -0.16 and WARM or nil
+	end)
 	return folder
 end
 
