@@ -100,6 +100,7 @@ local function plantTree()
 	sign.StudsOffsetWorldSpace = Vector3.new(0, 14, 0)
 	sign.MaxDistance = 140
 	sign.LightInfluence = 0
+	sign.AlwaysOnTop = true -- иначе надпись прячется в ветках
 	label(sign, 0, 24, Color3.fromRGB(150, 220, 255)).Text = "НОВОГОДНИЙ ИВЕНТ"
 	local timer = label(sign, 0.5, 18, Color3.new(1, 1, 1))
 	sign.Parent = tree.PrimaryPart

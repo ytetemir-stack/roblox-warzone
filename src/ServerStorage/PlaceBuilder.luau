@@ -391,6 +391,34 @@ local function watchtower(parent, cf)
 	return m
 end
 
+-- закрытый контейнер — гладкий блок (Body 8×8.5×20): добавляем рёбра, раму и створки. Рёбра без коллизии
+function PlaceBuilder.dressContainer(container)
+	local body = container:FindFirstChild("Body")
+	if not body or container:FindFirstChild("Trim") then return end
+	local trim = Instance.new("Model")
+	trim.Name = "Trim"
+	local size = body.Size
+	local dark, light = body.Color:Lerp(Color3.new(), 0.35), body.Color:Lerp(Color3.new(1, 1, 1), 0.12)
+	local function add(sx, sy, sz, x, y, z, color)
+		local p = part(trim, "Trim", Vector3.new(sx, sy, sz), body.CFrame * CFrame.new(x, y, z), color, Enum.Material.SmoothPlastic)
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	end
+	local w, h, l = size.X / 2, size.Y / 2, size.Z / 2
+	for _, side in { -1, 1 } do
+		for i = -4, 4 do add(0.3, size.Y - 1.4, 1, side * w, 0, i * 2, light) end
+		for _, y in { -h + 0.35, h - 0.35 } do add(0.5, 0.7, size.Z + 0.3, side * w, y, 0, dark) end
+		for _, z in { -l, l } do add(0.8, size.Y, 0.8, side * (w - 0.2), 0, z, dark) end
+	end
+	for _, z in { -l, l } do
+		for _, y in { -h + 0.35, h - 0.35 } do add(size.X, 0.7, 0.5, 0, y, z, dark) end
+	end
+	-- створки: щель и четыре запорные штанги
+	add(0.2, size.Y - 1.4, 0.1, 0, 0, l + 0.02, dark)
+	for _, x in { -2.8, -1.2, 1.2, 2.8 } do add(0.2, size.Y - 1.4, 0.3, x, 0, l + 0.05, Color3.fromRGB(205, 212, 222)) end
+	for _, x in { -2, 2 } do add(1.8, 0.25, 0.35, x, -0.6, l + 0.1, Color3.fromRGB(205, 212, 222)) end
+	trim.Parent = container
+end
+
 -- козловой кран над контейнерами
 local function crane(parent, cf)
 	local m = newModel(parent, "Crane")
