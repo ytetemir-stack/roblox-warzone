@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local RS = game:GetService("ReplicatedStorage")
 local Damage = require(game:GetService("ServerScriptService"):WaitForChild("Damage"))
+local Ammo = require(game:GetService("ServerScriptService"):WaitForChild("Ammo"))
 local Zones = require(game:GetService("ReplicatedStorage"):WaitForChild("LobbyZones"))
 local hitEvent = RS:WaitForChild("HitEvent")
 local shotFX = RS:WaitForChild("ShotFX")
@@ -58,6 +59,10 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	if typeof(origin) ~= "Vector3" or typeof(target) ~= "Vector3" then return end
 	-- выстрел должен идти из головы (камеры), а не откуда угодно
 	if (origin - head.Position).Magnitude > 7 then origin = head.Position end
+	local wall = RaycastParams.new()
+	wall.FilterType = Enum.RaycastFilterType.Exclude
+	wall.FilterDescendantsInstances = { char }
+	if workspace:Raycast(head.Position, origin - head.Position, wall) then origin = head.Position end -- камера за стеной
 
 	local now = os.clock()
 	if lastShot[player] and now - lastShot[player] < (60 / cfg("RPM", 600)) * 0.8 then return end
@@ -65,6 +70,10 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	-- Пауза почти в длину перезарядки значит, что она могла быть
 	if not lastShot[player] or now - lastShot[player] >= cfg("ReloadTime", 2) * 0.85 then fired[player] = 0 end
 	if fired[player] >= cfg("MagSize", 30) then return end
+	if player:GetAttribute("InMatch") then -- в тире патроны бесконечные
+		if Ammo.left(tool) <= 0 then return end
+		Ammo.spend(tool)
+	end
 	fired[player] += 1
 	lastShot[player] = now
 

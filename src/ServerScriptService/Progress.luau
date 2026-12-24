@@ -1,13 +1,15 @@
--- Progress: уровни, задания на день и награда за вход.
---   Всё хранится в профиле игрока (Profiles), клиент видит это через атрибуты Level, XP, XPNeed, Quests, Streak.
+-- Progress: уровни, ранги, задания на день и награда за вход.
+--   Всё хранится в профиле игрока (Profiles), клиент видит это через атрибуты Level, XP, XPNeed, RankPoints, Quests, Streak.
 --   Другие скрипты сообщают о действиях: Progress.matchDone(...) и Progress.event(player, "plates", 1).
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
+local Ranks = require(RS:WaitForChild("Ranks"))
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 
 local XP_MATCH, XP_KILL, XP_BOT_KILL, XP_WIN = 50, 30, 10, 100
+local RANK_CREDITS = 250 -- за каждый новый ранг впервые, умножается на его номер
 local QUESTS_PER_DAY = 3
 local QUESTS = {
 	kills = { text = "Убей врагов", need = 5, credits = 150, xp = 60 },
@@ -35,6 +37,7 @@ local function publish(player, d)
 	player:SetAttribute("XP", d.xp)
 	player:SetAttribute("XPNeed", xpNeed(d.level))
 	player:SetAttribute("Streak", d.streak)
+	player:SetAttribute("RankPoints", d.rank)
 	player:SetAttribute("Matches", d.matches)
 	local list = {}
 	for _, q in d.quests do
@@ -85,6 +88,10 @@ local function start(player)
 	ready[player] = true
 	d.level = d.level or 1
 	d.xp = d.xp or 0
+	-- вышел посреди матча: плата за вход сгорает
+	d.rank = math.max(0, (d.rank or 0) - (d.rankFee or 0))
+	d.rankFee = nil
+	d.rankBest = d.rankBest or 1
 	-- в профиле могло остаться задание, которого в игре больше нет
 	local stale = type(d.quests) ~= "table" or d.questDay ~= today()
 	if not stale then
@@ -107,6 +114,31 @@ function Progress.event(player, id, n)
 	if not d then return end
 	advance(player, d, id, n or 1)
 	publish(player, d)
+end
+
+-- начался матч, в котором ранг меняется. Плата за вход вычитается в конце, но запоминается сразу:
+-- кто вышел раньше времени, потеряет её при следующем входе в игру
+function Progress.matchStarted(player)
+	local d = ready[player] and Profiles.get(player)
+	if d then d.rankFee = Ranks.of(d.rank).fee end
+end
+
+-- Возвращает для экрана итогов { points, delta } или nil, если матч без ранга. place — место отряда на этот момент
+function Progress.rankDone(player, place, squads, kills, botKills)
+	local d = ready[player] and Profiles.get(player)
+	if not d or not d.rankFee then return nil end
+	local before = d.rank
+	d.rank = math.max(0, before + Ranks.gain(place, squads, kills, botKills) - d.rankFee)
+	d.rankFee = nil
+	local tier = Ranks.of(d.rank).tier
+	if tier > d.rankBest then
+		d.rankBest = tier
+		local credits = RANK_CREDITS * (tier - 1)
+		Profiles.addCredits(player, credits)
+		event:FireClient(player, "rank", { points = d.rank, credits = credits })
+	end
+	publish(player, d)
+	return { points = d.rank, delta = d.rank - before }
 end
 
 -- info: kills, botKills, won, placement. Возвращает опыт за матч (для экрана итогов).

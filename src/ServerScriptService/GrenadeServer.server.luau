@@ -1,6 +1,6 @@
 -- GrenadeServer: осколочная граната (клавиша G).
 -- Летит по дуге туда, куда смотришь, взрывается через 3 сек.
--- Урон тем больше, чем ближе к центру взрыва. Задевает и самого кинувшего.
+-- Урон тем больше, чем ближе к центру взрыва. Задевает и самого кинувшего. За стеной взрыв не достаёт.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Damage = require(script.Parent:WaitForChild("Damage"))
@@ -16,6 +16,15 @@ local COOLDOWN = 1
 
 local lastThrow = {}
 
+-- видно ли из точки взрыва голову, грудь или ноги (люди, лут и гранаты друг друга не заслоняют)
+local function reaches(pos, model, root, params)
+	local head = model:FindFirstChild("Head")
+	for _, point in { root.Position, head and head.Position or root.Position, root.Position - Vector3.new(0, 2, 0) } do
+		if not workspace:Raycast(pos, point - pos, params) then return true end
+	end
+	return false
+end
+
 local function explode(pos, thrower)
 	local ex = Instance.new("Explosion")
 	ex.Position = pos
@@ -24,12 +33,21 @@ local function explode(pos, thrower)
 	ex.DestroyJointRadiusPercent = 0  -- урон считаем сами, а не стандартным взрывом
 	ex.Parent = workspace
 
+	local ignore = { workspace:FindFirstChild("Loot") }
+	for _, child in workspace:GetChildren() do
+		if child.Name == "Grenade" or child:FindFirstChildOfClass("Humanoid") then table.insert(ignore, child) end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local from = pos + Vector3.new(0, 0.6, 0) -- граната лежит на земле, а смотреть надо чуть выше неё
+
 	for _, model in workspace:GetChildren() do
 		local hum = model:IsA("Model") and model:FindFirstChildOfClass("Humanoid")
 		local root = hum and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
 		if root and hum.Health > 0 then
 			local dist = (root.Position - pos).Magnitude
-			if dist <= RADIUS then
+			if dist <= RADIUS and reaches(from, model, root, params) then
 				local info = Damage.apply(hum, MAX_DAMAGE * (1 - dist / RADIUS), thrower)
 				if info and thrower.Parent and model ~= thrower.Character then
 					info.head = false

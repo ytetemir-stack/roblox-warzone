@@ -282,6 +282,25 @@ mini.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch then setBig(not big) end
 end)
 
+-- повёрнутые рамки Роблокс краем миникарты не обрезает, поэтому отрезок обрезаем сами.
+-- Возвращает кусок внутри прямоугольника или nil
+local function clip(x0, y0, x1, y1, left, top, right, bottom)
+	local t0, t1 = 0, 1
+	local dx, dy = x1 - x0, y1 - y0
+	for _, side in { { -dx, x0 - left }, { dx, right - x0 }, { -dy, y0 - top }, { dy, bottom - y0 } } do
+		local p, q = side[1], side[2]
+		if p == 0 then
+			if q < 0 then return nil end
+		elseif p < 0 then
+			t0 = math.max(t0, q / p)
+		else
+			t1 = math.min(t1, q / p)
+		end
+	end
+	if t0 >= t1 then return nil end
+	return x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1
+end
+
 local function announceDrop()
 	dropLabel.Visible = workspace:GetAttribute("AirdropAt") ~= nil
 	if dropLabel.Visible then
@@ -315,9 +334,19 @@ RunService.RenderStepped:Connect(function()
 	if routeLine.Visible then
 		local x0, y0 = toCanvas(from.X, from.Z)
 		local x1, y1 = toCanvas(to.X, to.Z)
-		routeLine.Position = UDim2.fromOffset((x0 + x1) / 2, (y0 + y1) / 2)
-		routeLine.Size = UDim2.fromOffset(math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2), 4)
-		routeLine.Rotation = math.deg(math.atan2(y1 - y0, x1 - x0))
+		if big then
+			x0, y0, x1, y1 = clip(x0, y0, x1, y1, 3, 3, FULL - 3, FULL - 3)
+		else
+			local r = SIZE / 2 - 3
+			x0, y0, x1, y1 = clip(x0, y0, x1, y1, cx - r, cy - r, cx + r, cy + r)
+		end
+		if x0 then
+			routeLine.Position = UDim2.fromOffset((x0 + x1) / 2, (y0 + y1) / 2)
+			routeLine.Size = UDim2.fromOffset(math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2), 4)
+			routeLine.Rotation = math.deg(math.atan2(y1 - y0, x1 - x0))
+		else
+			routeLine.Visible = false
+		end
 	end
 	local drop = workspace:GetAttribute("AirdropAt")
 	dropMark.Visible = drop ~= nil

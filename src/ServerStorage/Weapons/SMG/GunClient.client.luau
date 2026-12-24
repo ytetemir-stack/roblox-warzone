@@ -22,8 +22,9 @@ local RPM = cfg("RPM", 600)
 local RELOAD_TIME = cfg("ReloadTime", 2)
 local AUTO = cfg("Auto", true)
 
-local ammo = MAG_SIZE
-local reserve = cfg("ReserveAmmo", MAG_SIZE * 4)
+local left = cfg("Left", MAG_SIZE + cfg("ReserveAmmo", MAG_SIZE * 4)) -- у поднятого с земли ствола патронов может быть меньше
+local ammo = math.min(MAG_SIZE, left)
+local reserve = left - ammo
 local reloading = false
 local reloadToken = 0
 local holding = false

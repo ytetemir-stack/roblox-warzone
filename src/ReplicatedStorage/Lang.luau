@@ -57,6 +57,13 @@ local EXACT = {
 	["Убей врагов"] = "Kill enemies", ["Сыграй матчи"] = "Play matches", ["Попади в топ-5"] = "Finish in the top 5",
 	["Вставь пластины"] = "Insert armor plates", ["Подбери предметы"] = "Pick up items",
 
+	-- ранги
+	["БРОНЗА III"] = "BRONZE III", ["БРОНЗА II"] = "BRONZE II", ["БРОНЗА I"] = "BRONZE I",
+	["СЕРЕБРО III"] = "SILVER III", ["СЕРЕБРО II"] = "SILVER II", ["СЕРЕБРО I"] = "SILVER I",
+	["ПЛАТИНА III"] = "PLATINUM III", ["ПЛАТИНА II"] = "PLATINUM II", ["ПЛАТИНА I"] = "PLATINUM I",
+	["АЛМАЗ III"] = "DIAMOND III", ["АЛМАЗ II"] = "DIAMOND II", ["АЛМАЗ I"] = "DIAMOND I",
+	["ЗОЛОТО III"] = "GOLD III", ["ЗОЛОТО II"] = "GOLD II", ["ЗОЛОТО I"] = "GOLD I", ["ЛЕГЕНДА"] = "LEGEND",
+
 	-- подсказки новичку
 	["Нажми ИГРАТЬ или встань в зелёный круг СОЛО"] = "Tap PLAY or step into the green SOLO circle",
 	["Нажми F или встань в зелёный круг СОЛО, чтобы начать матч"] = "Press F or step into the green SOLO circle to start a match",
@@ -107,6 +114,8 @@ local PATTERNS = {
 	{ "^Дней подряд: (%d+)$", "Day streak: %1" },
 	{ "^Задание «(.+)» готово  ·  %+(%d+)$", "Quest \"%1\" done  ·  +%2" },
 	{ "^НОВЫЙ УРОВЕНЬ: (%d+)  ·  %+(%d+) кредитов$", "LEVEL UP: %1  ·  +%2 credits" },
+	{ "^НОВЫЙ РАНГ: (.+)  ·  %+(%d+) кредитов$", "NEW RANK: %1  ·  +%2 credits" },
+	{ "^(.+)  ·  (%D+%d+) К РАНГУ$", "%1  ·  %2 RP" },
 	{ "^(.*)ЕЩЁ РАЗ: (.+)$", "%1PLAY AGAIN: %2" },
 	{ "^(.*)ИГРАТЬ: (.+)$", "%1PLAY: %2" },
 	{ "^(.+)  (<font[^>]*>►</font>)  (.+)$", "%1  %2  %3" },

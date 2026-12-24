@@ -102,7 +102,8 @@ local function countAlive()
 	return n + bots, squads, players, bots
 end
 
-local function reward(player, won, placement)
+-- place — место для ранга: у отряда, который ещё играет, это сколько отрядов осталось
+local function reward(player, won, placement, place)
 	local kills = player:GetAttribute("Kills") or 0
 	local botKills = math.min(player:GetAttribute("BotKills") or 0, kills)
 	local winCredits = playerSquads > 1 and CREDITS_WIN or CREDITS_BOT_WIN
@@ -113,10 +114,11 @@ local function reward(player, won, placement)
 	Profiles.addStat(player, "matches", 1)
 	if won then Profiles.addStat(player, "wins", 1) end
 	local xp = Progress.matchDone(player, { kills = kills, botKills = botKills, won = won, placement = placement })
+	local rank = Progress.rankDone(player, place, startSquads, kills, botKills)
 	task.spawn(Profiles.save, player)
 	matchEvent:FireClient(player, "result", {
 		won = won, placement = placement, kills = kills, credits = credits, xp = xp,
-		mode = MODE_NAMES[matchMode] or "", squads = startSquads,
+		mode = MODE_NAMES[matchMode] or "", squads = startSquads, rank = rank,
 	})
 end
 
@@ -154,7 +156,7 @@ local function eliminate(player)
 	local placement = nil
 	if not squads[info.squad] then placement = n + 1 end -- весь отряд выбыл
 	if not ending then
-		reward(player, false, placement)
+		reward(player, false, placement, placement or n)
 	end
 	sendHome(player)
 end
@@ -163,10 +165,11 @@ local function endMatch(winSquad)
 	if ending then return end
 	ending = true
 	workspace:SetAttribute("MatchState", "ended")
+	local left = countAlive()
 	for p, info in matchPlayers do
 		if p.Parent and info.alive then
 			local won = winSquad ~= nil and info.squad == winSquad
-			reward(p, won, won and 1 or nil)
+			reward(p, won, won and 1 or nil, won and 1 or math.max(left, 2))
 		end
 	end
 	task.wait(END_DELAY)
@@ -214,6 +217,7 @@ local function startMatch(mode)
 			p:SetAttribute("BotKills", 0)
 			p:SetAttribute("DropPending", true)
 			matchPlayers[p] = { squad = sq, alive = true }
+			Progress.matchStarted(p)
 		end
 	end
 	playerSquads = squads

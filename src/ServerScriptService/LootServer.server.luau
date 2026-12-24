@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 
+local Ammo = require(script.Parent:WaitForChild("Ammo"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
@@ -244,7 +245,14 @@ local function freeSlot(list)
 	return nil
 end
 
-local function giveWeapon(player, id, dropPos)
+-- патроны считает клиент, поэтому сервер ведёт свой счёт и сообщает клиенту о прибавке
+local function addAmmo(player, tool, amount)
+	Ammo.add(tool, amount)
+	ammoEvent:FireClient(player, tool, amount)
+end
+
+-- left: сколько патронов осталось в поднимаемом стволе, nil — он новый
+local function giveWeapon(player, id, dropPos, left)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChild("Backpack")
@@ -255,7 +263,7 @@ local function giveWeapon(player, id, dropPos)
 	for _, t in list do
 		if t.Name == id then
 			-- такое оружие уже есть — забираем как патроны к нему
-			ammoEvent:FireClient(player, t, (t:GetAttribute("MagSize") or 30) * 2)
+			addAmmo(player, t, math.min((t:GetAttribute("MagSize") or 30) * 2, left or math.huge))
 			return true
 		end
 	end
@@ -269,12 +277,13 @@ local function giveWeapon(player, id, dropPos)
 		slot = replaced:GetAttribute("Slot") or MAX_WEAPONS
 		equipNew = replaced.Parent == char
 		hum:UnequipTools()
+		spawnLoot("weapon", replaced.Name, dropPos):SetAttribute("Left", Ammo.left(replaced))
 		replaced:Destroy()
-		spawnLoot("weapon", replaced.Name, dropPos)
 	end
 
 	local tool = template:Clone()
 	tool:SetAttribute("Slot", slot)
+	tool:SetAttribute("Left", left)
 	tool.Parent = backpack
 	if equipNew then hum:EquipTool(tool) end
 	return true
@@ -293,12 +302,12 @@ pickup = function(player, m)
 	local ok = false
 	if kind == "weapon" then
 		m:SetAttribute("Taken", true)
-		ok = giveWeapon(player, id, pos)
+		ok = giveWeapon(player, id, pos, m:GetAttribute("Left"))
 		if not ok then m:SetAttribute("Taken", nil) end
 	elseif kind == "ammo" then
 		local list = weaponTools(player)
 		for _, t in list do
-			ammoEvent:FireClient(player, t, (t:GetAttribute("MagSize") or 30) * 2)
+			addAmmo(player, t, (t:GetAttribute("MagSize") or 30) * 2)
 		end
 		ok = #list > 0
 	elseif kind == "plate" then
@@ -369,8 +378,9 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- выпадение лута при смерти
-local function dropLoot(kind, id, pos)
+local function dropLoot(kind, id, pos, left)
 	local m = spawnLoot(kind, id, pos)
+	m:SetAttribute("Left", left)
 	if workspace:GetAttribute("MatchMode") == "Rush" then game:GetService("Debris"):AddItem(m, RUSH_LOOT_TIME) end
 end
 
@@ -389,7 +399,7 @@ local function onCharacter(player, char)
 			return center + Vector3.new(math.cos(a) * 4, -1, math.sin(a) * 4)
 		end
 		for _, t in weaponTools(player) do
-			dropLoot("weapon", t.Name, dropPos())
+			dropLoot("weapon", t.Name, dropPos(), Ammo.left(t))
 		end
 		dropLoot("ammo", nil, dropPos())
 		for _ = 1, math.min(char:GetAttribute("Plates") or 0, 3) do

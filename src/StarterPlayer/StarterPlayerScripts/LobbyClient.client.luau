@@ -10,6 +10,7 @@ local SocialService = game:GetService("SocialService")
 
 local player = Players.LocalPlayer
 local Catalog = require(RS:WaitForChild("ShopCatalog"))
+local Ranks = require(RS:WaitForChild("Ranks"))
 local matchEvent = RS:WaitForChild("MatchEvent")
 local shopRequest = RS:WaitForChild("ShopRequest")
 local lobby = workspace:WaitForChild("Lobby")
@@ -273,18 +274,26 @@ local bTitle = text(banner, { Position = UDim2.fromOffset(0, 16), Size = UDim2.n
 local bLine1 = text(banner, { Position = UDim2.fromOffset(0, 86), Size = UDim2.new(1, 0, 0, 30), TextSize = 24, Font = Enum.Font.GothamBlack })
 local bLine2 = text(banner, { Position = UDim2.fromOffset(0, 122), Size = UDim2.new(1, 0, 0, 26), TextSize = 20 })
 local bLine3 = text(banner, { Position = UDim2.fromOffset(0, 152), Size = UDim2.new(1, 0, 0, 24), TextSize = 18, TextColor3 = GOLD })
+local bRank = text(banner, { Position = UDim2.fromOffset(0, 180), Size = UDim2.new(1, 0, 0, 26), TextSize = 20, Font = Enum.Font.GothamBlack })
 local bannerToken = 0
 
-local function showBanner(title, color, l1, l2, l3, seconds)
+-- rank — { points, delta } после матча с рангом, под него баннер становится выше
+local function showBanner(title, color, l1, l2, l3, seconds, rank)
 	bannerToken += 1
 	local my = bannerToken
 	bTitle.Text = title
 	bTitle.TextColor3 = color
 	bannerStroke.Color = color
 	bLine1.Text, bLine2.Text, bLine3.Text = l1 or "", l2 or "", l3 or ""
+	bRank.Visible = rank ~= nil
+	if rank then
+		local now = Ranks.of(rank.points)
+		bRank.TextColor3 = now.color
+		bRank.Text = string.format("%s  ·  %s%d К РАНГУ", now.name, rank.delta < 0 and "−" or "+", math.abs(rank.delta))
+	end
 	banner.Visible = true
 	banner.Size = UDim2.fromOffset(560, 160)
-	TweenService:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(640, 190) }):Play()
+	TweenService:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(640, rank and 220 or 190) }):Play()
 	task.delay(seconds or 6, function()
 		if bannerToken == my then banner.Visible = false end
 	end)
@@ -307,10 +316,10 @@ matchEvent.OnClientEvent:Connect(function(kind, info)
 		local place = info.placement and ("МЕСТО #" .. info.placement .. (info.squads and (" из " .. info.squads) or "")) or "ТВОЙ ОТРЯД ЕЩЁ В ИГРЕ"
 		if info.won then
 			showBanner("ПОБЕДА!", GOLD, "ПОСЛЕДНИЙ ЖИВОЙ ОТРЯД — " .. (info.mode or ""),
-				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 8)
+				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 8, info.rank)
 		else
 			showBanner("ТЫ ВЫБЫЛ", Color3.fromRGB(255, 95, 85), place,
-				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 7)
+				"Убийств: " .. (info.kills or 0), "+" .. (info.credits or 0) .. " КРЕДИТОВ  ·  +" .. (info.xp or 0) .. " ОПЫТА", 7, info.rank)
 		end
 	end
 end)
