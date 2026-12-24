@@ -6,29 +6,33 @@ local art = workspace:WaitForChild("Map"):WaitForChild("Art", 30)
 if not art then return end
 
 if Controls.isTouch() then
-	local HIDE, SHOW = 220, 200 -- прячем дальше HIDE, показываем ближе SHOW: без мигания на границе
+	-- мелочь видна только вблизи, рамы и сугробы дальше; угловые доски и столбы не прячем: они дешёвые, без них дом меняется на глазах
+	local SMALL, LARGE, SLACK = 90, 150, 12 -- SLACK: показываем чуть ближе, чем прячем, чтобы не мигало на границе
+	local KIND = { Corner = 0, Board = 0, LampPost = 0, LampPole = 0, WindowBlue = 2, WindowRed = 2, WindowGreen = 2, Drift1 = 2, Drift2 = 2, Drift3 = 2, Mound = 2, LanternGlow = 2 }
 	local function thin(d) if d:IsA("ParticleEmitter") then d.Rate *= 0.4 end end
 	for _, d in art:GetDescendants() do thin(d) end
 	art.DescendantAdded:Connect(thin)
-	local hidden = {}
+	local level = {} -- 0 видно всё, 1 спрятана мелочь, 2 спрятаны и рамы с сугробами
 	while true do
 		local eye = workspace.CurrentCamera.CFrame.Position
 		for _, place in art:GetChildren() do
 			for _, group in place:GetChildren() do
-				local hide = (group:GetPivot().Position - eye).Magnitude > (hidden[group] and SHOW or HIDE)
-				if hide or hidden[group] then
-					hidden[group] = hide or nil
+				local d, was = (group:GetPivot().Position - eye).Magnitude, level[group] or 0
+				local now = d > LARGE - (was == 2 and SLACK or 0) and 2 or d > SMALL - (was >= 1 and SLACK or 0) and 1 or 0
+				if now > 0 or was > 0 then
+					level[group] = now > 0 and now or nil
 					-- спрятанные обходим каждый раз: детали подгружаются не сразу
 					for _, p in group:GetChildren() do
-						if p:IsA("BasePart") then p.LocalTransparencyModifier = hide and 1 or 0 end
+						local kind = KIND[p.Name] or 1
+						if kind > 0 and p:IsA("BasePart") then p.LocalTransparencyModifier = now >= kind and 1 or 0 end
 					end
 				end
 			end
 		end
-		for group in hidden do
-			if not group.Parent then hidden[group] = nil end
+		for group in level do
+			if not group.Parent then level[group] = nil end
 		end
-		task.wait(0.7)
+		task.wait(0.5)
 	end
 end
 

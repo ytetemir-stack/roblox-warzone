@@ -4,7 +4,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Controls = require(RS:WaitForChild("Controls"))
 if not Controls.isTouch() then return end
 
-local HIDE, SHOW = 170, 150 -- прячем дальше HIDE, показываем ближе SHOW: без мигания на границе
+local HIDE, SHOW = 120, 105 -- прячем дальше HIDE, показываем ближе SHOW: без мигания на границе
 local AIM_FOV = 68 -- без прицела 70 (WeaponFX), в прицеле угол обзора меньше
 local buildings = workspace:WaitForChild("Map"):WaitForChild("Buildings")
 local hidden = {} -- [папка Furniture] = спрятана
