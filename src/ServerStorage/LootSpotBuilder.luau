@@ -1,11 +1,12 @@
 -- LootSpotBuilder: добавляет точки лута там, где их мало. Запускается только в редакторе.
 --   дома        — не меньше BUILDING точек на каждом этаже
+--   (дома стоят в Map.Buildings и в Map.Places)
 --   места карты — не меньше POI точек вокруг каждого названного места, на улице
 --   остальное   — не меньше WILD точек на каждую клетку 100×100, где можно ходить
 -- Повторный запуск сначала убирает свои прежние точки (атрибут Auto), расставленные руками не трогает.
 local LootSpotBuilder = {}
 
-local BUILDING = { House = 3, Cabin = 3, Apartment = 3, FishingHut = 1 }
+local BUILDING = { House = 3, Cabin = 3, Apartment = 3, FishingHut = 1, Barn = 5, GasShop = 4, PlaneBody = 3, Lodge = 5 }
 local PLACES = { -- центр и сколько точек нужно вокруг
 	{ at = Vector3.new(-340, 0, 320), count = 45 },
 	{ at = Vector3.new(370, 0, 340), count = 45 },
@@ -13,6 +14,10 @@ local PLACES = { -- центр и сколько точек нужно вокр�
 	{ at = Vector3.new(-330, 0, -320), count = 45 },
 	{ at = Vector3.new(90, 0, -460), count = 25, radius = 80 },
 	{ at = Vector3.new(-426, 0, -56), count = 20, radius = 70 },
+	{ at = Vector3.new(-128, 0, 244), count = 22, radius = 75 },
+	{ at = Vector3.new(386, 0, -42), count = 14, radius = 60 },
+	{ at = Vector3.new(-62, 0, -452), count = 22, radius = 75 },
+	{ at = Vector3.new(-440, 0, 490), count = 20, radius = 70 },
 }
 local PLACE_RADIUS = 120
 local WILD = 2       -- такие точки помечены атрибутом Wild: боты туда не ходят
@@ -61,7 +66,11 @@ function LootSpotBuilder.fill(seed)
 	end
 
 	local count = { building = 0, place = 0, wild = 0 }
-	for _, b in map.Buildings:GetChildren() do
+	local houses = map.Buildings:GetChildren()
+	for _, m in map.Places:GetDescendants() do
+		if m:IsA("Model") then table.insert(houses, m) end
+	end
+	for _, b in houses do
 		local want = BUILDING[b.Name]
 		for _, floor in want and b:GetDescendants() or {} do
 			if floor.Name == "Floor" and floor.Size.X * floor.Size.Z > 40 then

@@ -21,7 +21,7 @@ local MAX_WEAPONS = 2
 local MAX_PLATES = 8
 local MAX_GRENADES = 3
 local SPAWN_CHANCE = 0.85   -- шанс, что на точке что-то лежит
-local SUPPLY_CHANCE = 0.5   -- один ящик снабжения в каждом месте есть всегда, остальные с таким шансом
+local SUPPLY_CHANCE = 0.3   -- один ящик снабжения в каждом месте есть всегда, остальные с таким шансом
 local SUPPLY_WEAPONS = { "LMG", "Sniper", "DMR", "Rifle" }
 local AIRDROP_PHASES = { [2] = true, [3] = true } -- в начале каких зон падает посылка
 local AIRDROP_HEIGHT, AIRDROP_TIME = 260, 18     -- откуда и сколько секунд опускается

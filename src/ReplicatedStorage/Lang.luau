@@ -42,7 +42,7 @@ local EXACT = {
 	["ПАТРОНЫ"] = "AMMO", ["БРОНЕПЛАСТИНА"] = "ARMOR PLATE", ["ГРАНАТА"] = "GRENADE", ["Подобрать"] = "Pick up", ["ЯЩИК СНАБЖЕНИЯ"] = "SUPPLY CRATE", ["Открыть"] = "Open",
 	["ПОСЫЛКА С ВОЗДУХА! Метка на карте"] = "AIRDROP! Marked on the map", ["[M] КАРТА"] = "[M] MAP",
 	["ВТОРОЙ ШАНС"] = "SECOND CHANCE", ["Сейчас снова прыгнешь с парашютом"] = "You're about to drop in again", ["Ствол и броню найди заново"] = "Find a new gun and armor", ["Больше шансов не будет"] = "This is your only extra life",
-	["ДЕРЕВНЯ"] = "VILLAGE", ["СТАНЦИЯ"] = "STATION", ["РАДАР"] = "RADAR", ["ОЗЕРО"] = "LAKE", ["ЛЕСОПИЛКА"] = "SAWMILL", ["ЛАГЕРЬ"] = "CAMP",
+	["ДЕРЕВНЯ"] = "VILLAGE", ["СТАНЦИЯ"] = "STATION", ["РАДАР"] = "RADAR", ["ОЗЕРО"] = "LAKE", ["ЛЕСОПИЛКА"] = "SAWMILL", ["ЛАГЕРЬ"] = "CAMP", ["ФЕРМА"] = "FARM", ["ЗАПРАВКА"] = "GAS STATION", ["САМОЛЁТ"] = "PLANE CRASH", ["ГОРНОЛЫЖКА"] = "SKI RESORT",
 	["ВСТАВКА ПЛАСТИНЫ"] = "INSERTING PLATE", ['<font size="26">ПЕРЕЗАРЯДКА</font>'] = '<font size="26">RELOADING</font>',
 	["БРОНЯ СЛОМАНА"] = "ARMOR BROKEN", ["УБИТ"] = "KILLED", ["ДВОЙНОЕ УБИЙСТВО"] = "DOUBLE KILL", ["ТРОЙНОЕ УБИЙСТВО"] = "TRIPLE KILL", ["ЧЕТВЕРНОЕ УБИЙСТВО"] = "QUAD KILL", ["МЯСОРУБКА"] = "RAMPAGE", ["ЗОНА ЗАКРЫЛАСЬ"] = "ZONE CLOSED",
 	["[ПРОБЕЛ] ПАРАШЮТ"] = "[SPACE] PARACHUTE", ["[ПРОБЕЛ] ОТКРЫТЬ ПАРАШЮТ"] = "[SPACE] OPEN PARACHUTE", ["[ПРОБЕЛ] ОТОРВАТЬ ПАРАШЮТ"] = "[SPACE] CUT PARACHUTE", ["ОТОРВАТЬ"] = "CUT",

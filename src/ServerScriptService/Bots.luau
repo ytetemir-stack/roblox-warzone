@@ -234,6 +234,9 @@ local function airdropGoal(bot)
 		bot.wantsAirdrop = at ~= nil and (flat(at) - flat(bot.root.Position)).Magnitude < AIRDROP_RANGE and rng:NextNumber() < AIRDROP_CHANCE
 		if bot.wantsAirdrop then bot.goal = nil end
 	end
+	-- посылку никто не взял, а зона ушла: возвращаться к ней в газ не стоит
+	local center, radius = zoneTarget()
+	if bot.wantsAirdrop and center and (flat(at) - flat(center)).Magnitude > radius - 25 then bot.wantsAirdrop = false end
 	if not bot.wantsAirdrop then return nil end
 	local a = rng:NextNumber(0, 2 * math.pi)
 	return at + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(6, 22)

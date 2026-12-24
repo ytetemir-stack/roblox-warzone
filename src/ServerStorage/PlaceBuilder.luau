@@ -1,6 +1,6 @@
 -- PlaceBuilder: предметы и постройки, которые отличают места карты друг от друга. Запускается только в редакторе.
 --   деревня — рынок с большой ёлкой, станция — локомотив, кран и пустые контейнеры, радар — военный лагерь,
---   озеро — вмёрзший корабль, лесопилка и туристический лагерь — новые места в лесу.
+--   озеро — вмёрзший корабль, лесопилка и туристический лагерь — новые места в лесу. Ещё четыре места и дороги — в OuterPlaces.
 -- PlaceBuilder.model(name, toContent) — готовая сетка (лежат в ServerStorage.PlaceModels).
 -- PlaceBuilder.build("ДЕРЕВНЯ") расставляет место в Map.Places; повторный запуск сначала убирает прежнее.
 local SceneryBuilder = require(script.Parent.SceneryBuilder)
@@ -251,10 +251,10 @@ PlaceBuilder.Names = {
 	"StallRed", "StallBlue", "StallGreen", "Well", "Fence", "Woodpile", "LogPile", "PlankStack", "Sleigh", "Locomotive", "ArmyTruck", "Sandbags", "Hedgehog",
 	"Helicopter", "Dish", "RowBoat", "IceBlock", "IceHole", "TentOrange", "TentCyan", "Campfire", "LogSeat", "ShipHull", "ShipRim", "Crate",
 }
-local PRECISE = { StallRed = true, StallBlue = true, StallGreen = true, Well = true, Helicopter = true, Dish = true, Hedgehog = true, Sleigh = true, ShipRim = true, Locomotive = true, ArmyTruck = true, IceBlock = true, IceHole = true }
+PlaceBuilder.Precise = { StallRed = true, StallBlue = true, StallGreen = true, Well = true, Helicopter = true, Dish = true, Hedgehog = true, Sleigh = true, ShipRim = true, Locomotive = true, ArmyTruck = true, IceBlock = true, IceHole = true }
 
 function PlaceBuilder.model(name, toContent)
-	local fidelity = PRECISE[name] and Enum.CollisionFidelity.PreciseConvexDecomposition or Enum.CollisionFidelity.Hull
+	local fidelity = PlaceBuilder.Precise[name] and Enum.CollisionFidelity.PreciseConvexDecomposition or Enum.CollisionFidelity.Hull
 	local model = GunBuilder.build(name, nil, toContent, fidelity)
 	local part = model.Body
 	part.Name = name
@@ -655,5 +655,11 @@ function PlaceBuilder.build(name)
 	end
 	return clashes
 end
+
+-- для OuterPlaces: там остальные места карты, собранные из тех же деталей
+PlaceBuilder.Tools = {
+	box = box, circle = circle, log = log, ground = ground, at = at, toward = toward, part = part, newModel = newModel, mesh = mesh,
+	supply = supply, glowLamp = glowLamp, sign = sign, SNOW = SNOW, WOOD = WOOD, DARKWOOD = DARKWOOD,
+}
 
 return PlaceBuilder
