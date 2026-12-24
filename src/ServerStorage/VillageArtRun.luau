@@ -12,12 +12,12 @@ local PLACES = {
 	["СТАНЦИЯ"] = { center = Vector3.new(380, 7, 360) },
 	["РАДАР"] = { center = Vector3.new(380, 7, -340) },
 	["ОЗЕРО"] = {},
-	["ЛЕСОПИЛКА"] = { center = Vector3.new(85, 7, -450) },
-	["ЛАГЕРЬ"] = { center = Vector3.new(-424, 7, -45) },
-	["ФЕРМА"] = { center = Vector3.new(-134, 7, 250) },
-	["ЗАПРАВКА"] = {},
+	["ЛЕСОПИЛКА"] = { center = Vector3.new(85, 7, -450), lamps = { { 65, -415 }, { 105, -415 } } },
+	["ЛАГЕРЬ"] = { center = Vector3.new(-424, 7, -45), lamps = { { -416, -26 }, { -454, -64 } } },
+	["ФЕРМА"] = { center = Vector3.new(-134, 7, 250), lamps = { { -99, 250 }, { -134, 285 } } },
+	["ЗАПРАВКА"] = { center = Vector3.new(388, 7, -42), lamps = { { 404, -14 }, { 372, -14 } } },
 	["САМОЛЁТ"] = {},
-	["ГОРНОЛЫЖКА"] = {},
+	["ГОРНОЛЫЖКА"] = { center = Vector3.new(-430, 7, 490), lamps = { { -450, 515 } } },
 	["ГОРОД"] = {},
 	["ДОРОГИ"] = {}, -- дома, стоящие вдали от всех мест
 }
@@ -89,22 +89,18 @@ return function(only)
 				if d:IsA("BasePart") then
 					if SKIRTS[d.Name] then
 						table.insert(skirts, d)
-					elseif d.Name == "RoofSnow" and d.Size.Magnitude > 9 and not d:FindFirstAncestor("ArmyTent") then
+					elseif d.Name == "RoofSnow" and d.Size.Magnitude > 9 and d.Parent.Name ~= "ArmyTent" and d.Parent.Name ~= "OpenContainer" then
 						table.insert(roofs, d)
 					end
 				end
 			end
-			if name == "ГОРОД" then
-				for _, m in map.Buildings:GetChildren() do
-					if m.Name == "Apartment" then
-						for _, d in m:GetChildren() do
-							if d.Name == "RoofSnow" then table.insert(roofs, d) end
-						end
-					end
-				end
+			local apartments = {}
+			for _, m in name == "ГОРОД" and map.Buildings:GetChildren() or {} do
+				if m.Name == "Apartment" then table.insert(apartments, m) end
 			end
 			local full = table.clone(spec)
-			full.houses, full.skirts, full.roofs, full.autoLamps = houses[name], skirts, roofs, name ~= "ДЕРЕВНЯ" and name ~= "ОЗЕРО"
+			full.apartments = apartments
+			full.houses, full.skirts, full.roofs, full.autoLamps = houses[name], skirts, roofs, name ~= "ДЕРЕВНЯ" and name ~= "ГОРОД" -- там фонари уже стоят
 			local art = VA.dress(name, full)
 			table.insert(report, ("%s: домов %d, деталей %d"):format(name, #(houses[name] or {}), #art:GetDescendants()))
 			task.wait()

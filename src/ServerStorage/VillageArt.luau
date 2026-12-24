@@ -303,11 +303,58 @@ local function dressHouse(place, house, index, rng, lamps)
 				local post = Instance.new("Part")
 				post.Name, post.Anchored, post.Material, post.Size = "Corner", true, M.Wood, Vector3.new(1.5, height, 1.5)
 				post.Color = wall.Color:Lerp(Color3.fromRGB(120, 70, 44), 0.7)
-				post.CFrame = cf * CFrame.new(x * (w - 0.5), size.Y / 2 + height / 2, z * (d - 0.5))
+				post.CFrame = cf * CFrame.new(x * (w - 0.2), size.Y / 2 + height / 2, z * (d - 0.2)) -- внутрь комнаты доска не торчит
 				post.CanCollide, post.CanQuery, post.CanTouch, post.CastShadow = false, false, false, false
 				post.Parent = folder
 			end
 		end
+	end
+	folder.Parent = place
+end
+
+-- многоэтажка (Apartment): опорная точка модели стоит в середине здания, стены толщиной 1, окна каждые 10 стадов по высоте
+local function dressApartment(place, house, rng)
+	local folder = Instance.new("Model")
+	folder.Name = house.Name
+	local _, box = house:GetBoundingBox()
+	local w, d, top = 27, 7, box.Y / 2 -- половины длины и глубины стен
+	local cf = house:GetPivot() * CFrame.new(0, 0, 1.9) -- козырёк сдвигает опорную точку вперёд от середины стен
+	local wall = house.Interior:FindFirstChild("Wall")
+	local function board(size, offset, color, material)
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.Material, p.Color, p.Size, p.CFrame = "Board", true, material, color, size, cf * offset
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Parent = folder
+	end
+	local dark = wall.Color:Lerp(Color3.fromRGB(70, 66, 100), 0.55)
+	for _, x in { -1, 1 } do
+		for _, zs in { -1, 1 } do board(Vector3.new(1.6, box.Y - 1, 1.6), CFrame.new(x * (w - 0.15), 0.3, zs * (d - 0.15)), dark, M.SmoothPlastic) end
+	end
+	-- снежные подоконники одной полосой на этаж; у входа внизу полосы нет
+	for f = 0, 4 do
+		for _, zs in { -1, 1 } do
+			if f > 0 or zs == 1 then board(Vector3.new(w * 2 - 1.2, 0.4, 0.8), CFrame.new(0, -23.2 + f * 10, zs * (d + 0.3)), Color3.fromRGB(240, 246, 255), M.SmoothPlastic) end
+		end
+	end
+	for _, side in { { Vector3.zAxis, d, w, 1 }, { -Vector3.zAxis, d, w, 2 }, { Vector3.xAxis, w, d, 1 }, { -Vector3.xAxis, w, d, 1 } } do
+		local out, along = side[1], side[1]:Cross(Vector3.yAxis)
+		local worldOut = cf:VectorToWorldSpace(out)
+		local roofEdge = out * side[2] + Vector3.yAxis * top
+		edge(folder, (cf * CFrame.new(roofEdge - along * side[3])).Position, (cf * CFrame.new(roofEdge + along * side[3])).Position, false, worldOut)
+		local count = math.round(side[3] * 2 / 11)
+		for i = 1, count do
+			local t = ((i - 0.5) / count * 2 - 1) * side[3]
+			if side[4] == 1 or math.abs(t) > 9 then
+				local p = ground((cf * CFrame.new(out * side[2] + along * t)).Position)
+				put(folder, "Drift" .. rng:NextInteger(1, 3), facing(p - Vector3.yAxis * 0.1, worldOut), Vector3.new(1.6, rng:NextNumber(0.3, 0.4), rng:NextNumber(0.9, 1.3)))
+			end
+		end
+	end
+	local canopy = house:FindFirstChild("CanopySnow")
+	if canopy then VillageArt.roof(folder, canopy, true, cf.LookVector) end
+	-- лампы внутри светят сквозь стены: при прежней яркости фасад белел и окна пропадали
+	for _, l in house:GetDescendants() do
+		if l:IsA("PointLight") and l.Parent.Name == "Lamp" then l.Brightness = 0.6 end
 	end
 	folder.Parent = place
 end
@@ -417,7 +464,7 @@ end
 ---------------------------------------------------------------- место целиком
 -- spec: houses — дома; center — куда ведут следы от дверей (может не быть); autoLamps — ставить ли фонарь у каждого дома;
 --   lamps — точки фонарей { x, z }; top и strings — верхушка ёлки и концы гирлянд от неё; mounds — точки сугробов { x, z };
---   skirts — предметы, вокруг которых намело снега; roofs — отдельные снежные детали крыш
+--   apartments — многоэтажки; skirts — предметы, вокруг которых намело снега; roofs — отдельные снежные детали крыш
 function VillageArt.dress(name, spec)
 	VillageArt.clear(name)
 	local rng = Random.new(2027)
@@ -443,6 +490,7 @@ function VillageArt.dress(name, spec)
 		end
 		if i % 6 == 0 then task.wait() end
 	end
+	for _, house in spec.apartments or {} do dressApartment(folder, house, rng) end
 	for _, l in spec.lamps or {} do
 		local p = ground(Vector3.new(l[1], 0, l[2]))
 		lamp(group("Lamp"), facing(p, spec.center - p))
@@ -455,7 +503,7 @@ function VillageArt.dress(name, spec)
 		local look = p.CFrame.LookVector
 		put(group("Skirt"), "Mound", facing(ground(p.Position), look), Vector3.new(p.Size.X * 0.13 + 0.15, rng:NextNumber(0.35, 0.55), p.Size.Z * 0.13 + 0.15))
 	end
-	for _, p in spec.roofs or {} do VillageArt.roof(group("Roof"), p, false) end
+	for _, p in spec.roofs or {} do VillageArt.roof(group("Roof"), p, true) end
 	return folder
 end
 
