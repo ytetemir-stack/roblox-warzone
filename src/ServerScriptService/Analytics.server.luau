@@ -4,6 +4,25 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
 
+-- Roblox показывает части мобильных игроков рекламу до входа, а PlayerAdded срабатывает раньше её конца.
+-- Player.Presence становится Connected, когда игрок уже видит игру. Ушедших с рекламы новичками не считаем.
+local PRESENCE_TIMEOUT = 120 -- если свойство так и не сменилось, а игрок всё ещё здесь, считаем вошедшим
+
+local function whenPresent(player, callback)
+	local ok, present = pcall(function() return player.Presence == Enum.PlayerPresence.Connected end)
+	if not ok or present then return callback() end -- нет такого свойства или реклама уже позади
+	local connection
+	connection = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence ~= Enum.PlayerPresence.Connected then return end
+		connection:Disconnect()
+		callback()
+	end)
+	task.delay(PRESENCE_TIMEOUT, function()
+		connection:Disconnect()
+		if player.Parent then callback() end
+	end)
+end
+
 local tracked = {}
 
 local function track(player)
@@ -14,10 +33,11 @@ local function track(player)
 	local done = {}
 	local function step(n, name)
 		if done[n] then return end
+		if n > 1 then step(1, "Joined") end -- раз игрок уже играет, он точно вошёл
 		done[n] = true
 		pcall(function() AnalyticsService:LogOnboardingFunnelStepEvent(player, n, name) end)
 	end
-	step(1, "Joined")
+	whenPresent(player, function() step(1, "Joined") end)
 	player:GetAttributeChangedSignal("Queue"):Connect(function()
 		if player:GetAttribute("Queue") then step(2, "Queued") end
 	end)
