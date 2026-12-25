@@ -6,7 +6,7 @@ local Profiles = require(script.Parent:WaitForChild("Profiles"))
 
 -- Roblox показывает части мобильных игроков рекламу до входа, а PlayerAdded срабатывает раньше её конца.
 -- Player.Presence становится Connected, когда игрок уже видит игру. Ушедших с рекламы новичками не считаем.
-local PRESENCE_TIMEOUT = 120 -- если свойство так и не сменилось, а игрок всё ещё здесь, считаем вошедшим
+local PRESENCE_TIMEOUT = 300 -- если свойство так и не сменилось, а игрок всё ещё здесь, считаем вошедшим
 
 local function whenPresent(player, callback)
 	local ok, present = pcall(function() return player.Presence == Enum.PlayerPresence.Connected end)
