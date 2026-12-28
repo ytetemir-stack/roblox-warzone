@@ -3,7 +3,7 @@
 local HolidayTrack = {}
 
 HolidayTrack.ID = "newyear2027" -- новый ивент: сменить, и снежинки у всех начнутся с нуля
-HolidayTrack.ENDS = DateTime.fromUniversalTime(2027, 1, 10, 19, 0, 0).UnixTimestamp -- полночь 11 января, UTC+5
+HolidayTrack.ENDS = DateTime.fromUniversalTime(2027, 1, 31, 19, 0, 0).UnixTimestamp -- полночь 1 февраля, UTC+5: 31 января последний день
 HolidayTrack.GIFT, HolidayTrack.MATCH, HolidayTrack.WIN = 5, 10, 10
 HolidayTrack.KILL, HolidayTrack.BOT_KILL, HolidayTrack.KILLS_MAX = 3, 1, 20 -- KILLS_MAX: больше за убийства в одном матче не дают
 

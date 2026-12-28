@@ -68,7 +68,7 @@ local EXACT = {
 	["ЗВУК ВЫКЛЮЧЕН"] = "SOUND IS OFF", ["ВКЛЮЧИТЬ ЗВУК"] = "TURN SOUND ON", ["БЕЗ ЗВУКА"] = "MUTE",
 
 	-- новогодний ивент и снежная стенка
-	["НОВОГОДНИЙ ИВЕНТ"] = "NEW YEAR EVENT", ["Снежинки дают за матчи, убийства и подарки на карте. Награды приходят сами"] = "Earn snowflakes from matches, kills and gifts on the map. Rewards are automatic",
+	["ЗИМНИЙ ИВЕНТ"] = "WINTER EVENT", ["Снежинки дают за матчи, убийства и подарки на карте. Награды приходят сами"] = "Earn snowflakes from matches, kills and gifts on the map. Rewards are automatic",
 	["камуфляж"] = "gun camo", ["парашют"] = "parachute", ["кредиты"] = "credits", ["ПОЛУЧЕНО"] = "GOT IT", ["ПОДАРОК"] = "GIFT",
 	["КАРАМЕЛЬ"] = "CANDY", ["ИНЕЙ"] = "FROST", ["ЁЛОЧНЫЙ"] = "HOLLY",
 	['<font color="#96dcff">НАГРАДА ИВЕНТА</font>'] = '<font color="#96dcff">EVENT REWARD</font>', ["Награда ивента"] = "Event reward", ["собирай снежинки"] = "collect snowflakes",

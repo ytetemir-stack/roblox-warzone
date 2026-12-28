@@ -101,7 +101,7 @@ local function plantTree()
 	sign.MaxDistance = 140
 	sign.LightInfluence = 0
 	sign.AlwaysOnTop = true -- иначе надпись прячется в ветках
-	label(sign, 0, 24, Color3.fromRGB(150, 220, 255)).Text = "НОВОГОДНИЙ ИВЕНТ"
+	label(sign, 0, 24, Color3.fromRGB(150, 220, 255)).Text = "ЗИМНИЙ ИВЕНТ"
 	local timer = label(sign, 0.5, 18, Color3.new(1, 1, 1))
 	sign.Parent = tree.PrimaryPart
 	tree.Parent = workspace:WaitForChild("Lobby")

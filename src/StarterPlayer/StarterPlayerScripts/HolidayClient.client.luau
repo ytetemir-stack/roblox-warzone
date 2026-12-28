@@ -57,7 +57,7 @@ corner(panel, 12)
 make("UIStroke", { Color = ICE, Thickness = 2, Transparency = 0.3 }, panel)
 if phone then panel.AnchorPoint, panel.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -4) end -- ниже кнопок Роблокса
 flake(panel, UDim2.fromOffset(34, 32), 28)
-text(panel, { Position = UDim2.fromOffset(60, 12), Size = UDim2.fromOffset(420, 40), TextSize = 26, TextColor3 = ICE, TextXAlignment = Enum.TextXAlignment.Left, Text = "НОВОГОДНИЙ ИВЕНТ" })
+text(panel, { Position = UDim2.fromOffset(60, 12), Size = UDim2.fromOffset(420, 40), TextSize = 26, TextColor3 = ICE, TextXAlignment = Enum.TextXAlignment.Left, Text = "ЗИМНИЙ ИВЕНТ" })
 local timer = text(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -70, 0, 12), Size = UDim2.fromOffset(260, 40), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right })
 local close = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Color3.fromRGB(60, 64, 74), Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = WHITE, Text = "X" }, panel)
 corner(close, 8)
