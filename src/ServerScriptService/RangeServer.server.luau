@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 local Zones = require(RS:WaitForChild("LobbyZones"))
 local rangeEvent = RS:WaitForChild("RangeEvent")
 local ammoEvent = RS:WaitForChild("AmmoEvent")
@@ -38,6 +39,8 @@ local function nearStand(player, id)
 	return false
 end
 
+local mayTake = RateLimit.new(3, 4)
+
 rangeEvent.OnServerEvent:Connect(function(player, action, id)
 	if action ~= "take" or typeof(id) ~= "string" then return end
 	if player:GetAttribute("InMatch") then return end
@@ -46,7 +49,7 @@ rangeEvent.OnServerEvent:Connect(function(player, action, id)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChild("Backpack")
 	if not (template and hum and backpack) or hum.Health <= 0 then return end
-	if not nearStand(player, id) then return end
+	if not nearStand(player, id) or not mayTake(player) then return end
 
 	-- такой ствол уже есть — просто берём его в руки и добиваем патроны
 	for _, t in weaponTools(player) do
