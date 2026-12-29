@@ -17,6 +17,7 @@ local Ammo = require(script.Parent:WaitForChild("Ammo"))
 local Bots = require(script.Parent:WaitForChild("Bots"))
 local Holiday = require(script.Parent:WaitForChild("Holiday"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 local ammoEvent = RS:WaitForChild("AmmoEvent")
 local weaponsFolder = SS:WaitForChild("Weapons")
 local spots = workspace:WaitForChild("Map"):WaitForChild("LootSpots")
@@ -86,7 +87,7 @@ local function itemName(kind, id)
 	return ({ ammo = "ПАТРОНЫ", plate = "БРОНЕПЛАСТИНА", grenade = "ГРАНАТА", crate = "ЯЩИК СНАБЖЕНИЯ", wall = "СНЕЖНАЯ СТЕНКА", gift = "ПОДАРОК" })[kind] or kind
 end
 
-local pickup -- объявлена ниже
+local requestPickup -- объявлена ниже
 local AUTO_PICKUP = 5     -- на каком расстоянии патроны и броня подбираются сами
 local RUSH_LOOT_TIME = 20 -- в «Зарубе» умирают часто: выпавшее лежит столько секунд, чтобы карта не заросла
 
@@ -223,7 +224,7 @@ local function spawnLoot(kind, id, pos)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.Parent = item
 	prompt.Triggered:Connect(function(player)
-		pickup(player, m)
+		requestPickup(player, m)
 	end)
 
 	m.PrimaryPart = item
@@ -300,7 +301,7 @@ local function giveWeapon(player, id, dropPos, left)
 	return true
 end
 
-pickup = function(player, m)
+local function pickup(player, m)
 	if not m.Parent or m:GetAttribute("Taken") then return end
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -371,14 +372,16 @@ pickup = function(player, m)
 	end
 end
 
--- подбор по клавише E из LootClient (надёжнее стандартного нажатия подсказки)
-local pickupEvent = RS:WaitForChild("PickupEvent")
-pickupEvent.OnServerEvent:Connect(function(player, m)
-	if typeof(m) ~= "Instance" or not m:IsDescendantOf(lootFolder) or not m.PrimaryPart then return end
+-- игрок просит предмет: подсказкой или клавишей E из LootClient (надёжнее стандартного нажатия подсказки)
+local REACH = 14 -- подсказка видна с 9, остальное запас на задержку сети
+local mayPickup = RateLimit.new(6, 6)
+requestPickup = function(player, m)
+	if typeof(m) ~= "Instance" or m.Parent ~= lootFolder or not m:IsA("Model") or not m.PrimaryPart then return end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or (root.Position - m.PrimaryPart.Position).Magnitude > 12 then return end
-	pickup(player, m)
-end)
+	if not root or not ((root.Position - m.PrimaryPart.Position).Magnitude <= REACH) then return end
+	if mayPickup(player) then pickup(player, m) end
+end
+RS:WaitForChild("PickupEvent").OnServerEvent:Connect(requestPickup)
 
 -- патроны, пластины и гранаты подбираются сами, если пройти рядом; на E берут только стволы
 task.spawn(function()
