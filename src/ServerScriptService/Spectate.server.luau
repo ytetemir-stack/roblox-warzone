@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
 local Bots = require(script.Parent:WaitForChild("Bots"))
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 
 local event = Instance.new("RemoteEvent")
 event.Name = "SpectateEvent"
@@ -66,8 +67,10 @@ local function watch(player, step)
 	freeze(player, true) -- пока человек смотрит бой, его персонаж не бродит по лобби
 end
 
+local maySwitch = RateLimit.new(4, 6)
 event.OnServerEvent:Connect(function(player, action)
 	if action == "next" then
+		if not maySwitch(player) then return end
 		watch(player, 1)
 	elseif action == "stop" then
 		stop(player)
