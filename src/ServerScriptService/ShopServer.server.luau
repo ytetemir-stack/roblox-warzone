@@ -4,8 +4,10 @@ local RS = game:GetService("ReplicatedStorage")
 
 local Catalog = require(RS:WaitForChild("ShopCatalog"))
 local Profiles = require(script.Parent:WaitForChild("Profiles"))
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 local shopRequest = RS:WaitForChild("ShopRequest")
 local gunModels = RS:WaitForChild("GunModels")
+local mayAsk = RateLimit.new(4, 8)
 
 ---------------------------------------------------------------- камуфляж на стволе в руках (вид от 3-го лица)
 local function rebuildWorldModel(tool, camo)
@@ -64,6 +66,7 @@ for _, p in Players:GetPlayers() do watchPlayer(p) end
 
 ---------------------------------------------------------------- покупка / выбор
 shopRequest.OnServerInvoke = function(player, action, kind, id)
+	if not mayAsk(player) then return false, "Ошибка" end
 	if kind ~= "camo" and kind ~= "chute" then return false, "Ошибка" end
 	if player:GetAttribute("InMatch") then return false, "Магазин работает только в лобби" end
 	local item = Catalog.find(kind, id)
@@ -82,7 +85,8 @@ shopRequest.OnServerInvoke = function(player, action, kind, id)
 			Profiles.own(player, itemKey)
 		end
 		Profiles.setEquipped(player, kind, id)
-		task.spawn(Profiles.save, player)
+		-- только после настоящей покупки: лимит записей у сервера общий, один игрок мог бы его выбрать за всех
+		if not owned then task.spawn(Profiles.save, player) end
 		return true, owned and "Выбрано" or "Куплено!"
 	elseif action == "equip" then
 		if not owned then return false, "Сначала купи" end
