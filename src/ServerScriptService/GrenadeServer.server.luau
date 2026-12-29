@@ -78,6 +78,12 @@ grenadeEvent.OnServerEvent:Connect(function(player, look)
 	char:SetAttribute("Grenades", count - 1)
 
 	look = look.Unit
+	-- вплотную к стене граната не должна появиться по другую её сторону
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	local block = workspace:Raycast(head.Position, look * 3, params)
+	local ahead = block and math.max(0, block.Distance - 0.5) or 2.5
 	local g = Instance.new("Part")
 	g.Name = "Grenade"
 	g.Shape = Enum.PartType.Ball
@@ -85,7 +91,7 @@ grenadeEvent.OnServerEvent:Connect(function(player, look)
 	g.Color = Color3.fromRGB(60, 75, 45)
 	g.Material = Enum.Material.Metal
 	g.CustomPhysicalProperties = PhysicalProperties.new(2, 0.6, 0.2)
-	g.CFrame = CFrame.new(head.Position + look * 2.5)
+	g.CFrame = CFrame.new(head.Position + look * ahead)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 60, 40)
 	light.Range = 6
