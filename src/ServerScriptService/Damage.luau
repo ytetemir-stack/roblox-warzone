@@ -25,7 +25,7 @@ function Damage.apply(hum, amount, attacker)
 	-- в лобби игроки не получают урон (манекены в тире — получают), свои по отряду — тоже нет
 	local victim = Players:GetPlayerFromCharacter(char)
 	if victim then
-		if not victim:GetAttribute("InMatch") then return nil end
+		if not victim:GetAttribute("InMatch") or not char:GetAttribute("Fighter") then return nil end
 		if attacker and attacker ~= victim then
 			if not attacker:GetAttribute("InMatch") then return nil end
 			local s1, s2 = attacker:GetAttribute("Squad"), victim:GetAttribute("Squad")

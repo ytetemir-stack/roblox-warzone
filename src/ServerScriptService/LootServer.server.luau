@@ -305,6 +305,7 @@ pickup = function(player, m)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then return end
+	if not player:GetAttribute("InMatch") or not char:GetAttribute("Fighter") then return end -- из лобби лут не взять
 	local state = char:GetAttribute("DeployState")
 	if state == "plane" or state == "freefall" then return end
 
@@ -408,7 +409,7 @@ local function onCharacter(player, char)
 	local hum = char:WaitForChild("Humanoid")
 	hum.Died:Connect(function()
 		local root = char:FindFirstChild("HumanoidRootPart")
-		if not root then return end
+		if not root or not char:GetAttribute("Fighter") then return end
 		local center = root.Position
 		-- лут выпадает только на карте (в лобби нет)
 		if math.abs(center.X) > 850 or math.abs(center.Z) > 850 then return end

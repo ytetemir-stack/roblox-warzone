@@ -114,7 +114,7 @@ event.OnServerEvent:Connect(function(player, look)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not (hum and root) or hum.Health <= 0 or not player:GetAttribute("InMatch") then return end
+	if not (hum and root) or hum.Health <= 0 or not player:GetAttribute("InMatch") or not char:GetAttribute("Fighter") then return end
 	local state = char:GetAttribute("DeployState")
 	if state ~= nil and state ~= "landed" then return end
 	local count = char:GetAttribute("Walls") or 0

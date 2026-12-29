@@ -68,7 +68,7 @@ grenadeEvent.OnServerEvent:Connect(function(player, look)
 	local head = char and char:FindFirstChild("Head")
 	if not (hum and head) or hum.Health <= 0 then return end
 	if char:GetAttribute("DeployState") == "plane" then return end
-	if not player:GetAttribute("InMatch") then return end -- в лобби гранаты не кидаются (чтобы не шумели)
+	if not player:GetAttribute("InMatch") or not char:GetAttribute("Fighter") then return end -- в лобби гранаты не кидаются (чтобы не шумели)
 
 	local count = char:GetAttribute("Grenades") or 0
 	if count <= 0 then return end

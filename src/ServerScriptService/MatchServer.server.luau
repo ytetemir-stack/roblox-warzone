@@ -258,6 +258,9 @@ end
 
 ---------------------------------------------------------------- игроки
 local function onCharacter(player, char)
+	-- Fighter: персонаж создан для боя. У начавшего матч игрока ещё несколько секунд старое тело из лобби,
+	-- оно не должно драться и подбирать лут
+	if player:GetAttribute("InMatch") then char:SetAttribute("Fighter", true) end
 	local hum = char:WaitForChild("Humanoid")
 	hum.Died:Connect(function()
 		if matchPlayers[player] and matchPlayers[player].alive and player:GetAttribute("InMatch") then
