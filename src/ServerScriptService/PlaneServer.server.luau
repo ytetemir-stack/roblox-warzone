@@ -11,6 +11,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local dropEvent = RS:WaitForChild("DropEvent")
 local Parachute = require(script.Parent:WaitForChild("Parachute"))
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 
 local HEIGHT = 380                              -- высота полёта
 local ROUTE = 1470                              -- длина маршрута, середина — рядом с центром карты
@@ -187,6 +188,10 @@ local function heightOf(char, hrp)
 	return r and (hrp.Position.Y - r.Position.Y) or math.huge
 end
 
+-- Каждое раскрытие собирает купол, каждый отрыв оставляет его в воздухе. Ограничены только эти два действия:
+-- автораскрытие и приземление клиент шлёт один раз, терять их нельзя
+local mayCut, mayReopen = RateLimit.new(1, 3), RateLimit.new(1, 3)
+
 dropEvent.OnServerEvent:Connect(function(player, action)
 	local char = player.Character
 	if not char then return end
@@ -197,6 +202,7 @@ dropEvent.OnServerEvent:Connect(function(player, action)
 	elseif action == "open" and state == "freefall" then
 		openChute(player, char)
 	elseif action == "cut" and state == "parachute" then
+		if not mayCut(player) then return end
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		if not hrp then return end
 		Parachute.detach(char, true)
@@ -206,7 +212,7 @@ dropEvent.OnServerEvent:Connect(function(player, action)
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hrp and hum and hum.Health > 0 and not char:GetAttribute("Mantling") then
-			if heightOf(char, hrp) >= 9 then openChute(player, char) end
+			if mayReopen(player) and heightOf(char, hrp) >= 9 then openChute(player, char) end
 		end
 	elseif action == "land" and (state == "freefall" or state == "parachute") then
 		char:SetAttribute("DeployState", "landed")
