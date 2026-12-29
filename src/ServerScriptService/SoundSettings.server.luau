@@ -10,7 +10,8 @@ event.Parent = RS
 local function publish(player)
 	local d = Profiles.get(player)
 	if not d then return end
-	if type(d.sound) ~= "table" then d.sound = { volume = 1, muted = false } end
+	local s = type(d.sound) == "table" and d.sound or {}
+	d.sound = { volume = type(s.volume) == "number" and math.clamp(s.volume, 0, 1) or 1, muted = s.muted == true }
 	player:SetAttribute("Muted", d.sound.muted)
 	player:SetAttribute("Volume", d.sound.volume)
 end

@@ -23,7 +23,14 @@ local function dataOf(player)
 	if type(d.holiday) ~= "table" or d.holiday.id ~= Track.ID then
 		d.holiday = { id = Track.ID, flakes = 0, got = 0 }
 	end
-	return d.holiday
+	local h = d.holiday
+	h.flakes = Profiles.whole(h.flakes, 0)
+	h.got = Profiles.whole(h.got, nil)
+	if not h.got then -- запись испорчена: всё, на что хватало снежинок, считаем выданным
+		h.got = 0
+		while Track.REWARDS[h.got + 1] and h.flakes >= Track.REWARDS[h.got + 1].need do h.got += 1 end
+	end
+	return h
 end
 
 local function publish(player, h)

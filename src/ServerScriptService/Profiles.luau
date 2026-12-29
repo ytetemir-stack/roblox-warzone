@@ -34,6 +34,31 @@ local function defaults()
 	return { credits = START_CREDITS, wins = 0, kills = 0, matches = 0, owned = {}, camo = "default", chute = "default" }
 end
 
+-- целое число не меньше low. Мусор из хранилища меняется на fallback
+local function whole(value, fallback, low, high)
+	value = tonumber(value)
+	if not value or value ~= value then return fallback end
+	return math.clamp(math.floor(value), low or 0, high or 1e12)
+end
+Profiles.whole = whole
+
+-- приводит сохранённый профиль к верным типам: одно испорченное поле не должно ронять матч.
+-- Задания, ивент и звук проверяют их хозяева: Progress, Holiday, SoundSettings
+local function clean(d)
+	local new = defaults()
+	for _, field in { "credits", "wins", "kills", "matches" } do d[field] = whole(d[field], new[field]) end
+	for _, field in { "level", "xp", "rank", "rankBest", "streak", "rankFee", "loginDay", "questDay" } do d[field] = whole(d[field], nil) end
+	if d.level then d.level = math.max(d.level, 1) end
+	if d.rankBest then d.rankBest = math.max(d.rankBest, 1) end
+	local owned = {}
+	for item, has in type(d.owned) == "table" and d.owned or {} do
+		if type(item) == "string" and has == true then owned[item] = true end
+	end
+	d.owned = owned
+	if type(d.camo) ~= "string" then d.camo = new.camo end
+	if type(d.chute) ~= "string" then d.chute = new.chute end
+end
+
 local function key(player) return "p_" .. player.UserId end
 
 function Profiles.publish(player)
@@ -169,7 +194,7 @@ local function load(player)
 			end
 		end
 	end
-	if type(d.owned) ~= "table" then d.owned = {} end
+	clean(d)
 	if not player.Parent or closing then -- вышел, пока грузилось: отдаём профиль следующему серверу
 		if session then finish(session) end
 		return

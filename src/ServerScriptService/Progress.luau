@@ -88,15 +88,16 @@ local function start(player)
 	if not d or ready[player] then return end
 	ready[player] = true
 	d.level = d.level or 1
-	d.xp = d.xp or 0
+	d.xp = math.min(d.xp or 0, xpNeed(d.level) - 1)
 	-- вышел посреди матча: плата за вход сгорает
 	d.rank = math.max(0, (d.rank or 0) - (d.rankFee or 0))
 	d.rankFee = nil
 	d.rankBest = d.rankBest or 1
+	d.streak = d.streak or 1
 	-- в профиле могло остаться задание, которого в игре больше нет
 	local stale = type(d.quests) ~= "table" or d.questDay ~= today()
 	if not stale then
-		for _, q in d.quests do stale = stale or QUESTS[q.id] == nil end
+		for _, q in d.quests do stale = stale or type(q) ~= "table" or QUESTS[q.id] == nil or type(q.have) ~= "number" end
 	end
 	if stale then newQuests(d) end
 
