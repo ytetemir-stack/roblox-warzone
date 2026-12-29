@@ -32,6 +32,8 @@ local SLACK = 0.25 -- из-за плохой связи выстрелы при�
 
 local lastShot = {}
 local nextShot = {} -- когда по темпу стрельбы положен следующий выстрел
+local LATE = 0.8 -- на столько секунд мог опоздать последний выстрел магазина, но не больше половины перезарядки
+local firstShot = {} -- когда начат магазин
 local fired = {} -- сколько пуль ушло с последней перезарядки
 local rng = Random.new()
 
@@ -74,8 +76,20 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	local due = math.max(nextShot[player] or 0, now)
 	if due - now > SLACK then return end
 	-- патроны считает клиент; здесь проверяем только, что без перезарядки не ушло больше магазина.
-	-- Пауза почти в длину перезарядки значит, что она могла быть
-	if not lastShot[player] or now - lastShot[player] >= cfg("ReloadTime", 2) * 0.85 then fired[player] = 0 end
+	-- Пауза почти в длину перезарядки значит, что она могла быть.
+	-- Последние выстрелы могли опоздать из-за связи, поэтому паузу считаем с момента, когда при полном темпе магазин
+	-- мог дойти до этого места: кто стреляет без остановки, ничего не выигрывает
+	local reload = cfg("ReloadTime", 2)
+	local paused = true
+	if lastShot[player] then
+		local earliest = firstShot[player] + (fired[player] - 1) * 60 / cfg("RPM", 600)
+		local ended = math.min(lastShot[player], math.max(earliest, lastShot[player] - math.min(LATE, reload / 2)))
+		paused = now - ended >= reload * 0.85
+	end
+	if paused then
+		fired[player] = 0
+		firstShot[player] = now
+	end
 	if fired[player] >= cfg("MagSize", 30) then return end
 	if player:GetAttribute("InMatch") then -- в тире патроны бесконечные
 		if Ammo.left(tool) <= 0 then return end
@@ -138,4 +152,5 @@ Players.PlayerRemoving:Connect(function(p)
 	lastShot[p] = nil
 	nextShot[p] = nil
 	fired[p] = nil
+	firstShot[p] = nil
 end)
