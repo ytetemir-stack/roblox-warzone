@@ -58,6 +58,7 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	local head = char:FindFirstChild("Head")
 	if not hum or not head or hum.Health <= 0 then return end
 	if typeof(origin) ~= "Vector3" or typeof(target) ~= "Vector3" then return end
+	if not (origin.Magnitude < 1e6 and target.Magnitude < 1e6) then return end -- NaN и бесконечность тоже не проходят
 	-- выстрел должен идти из головы (камеры), а не откуда угодно
 	if (origin - head.Position).Magnitude > 7 then origin = head.Position end
 	local wall = RaycastParams.new()
