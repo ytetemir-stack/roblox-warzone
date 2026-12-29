@@ -62,7 +62,7 @@ local function explode(pos, thrower)
 end
 
 grenadeEvent.OnServerEvent:Connect(function(player, look)
-	if typeof(look) ~= "Vector3" or look.Magnitude < 0.1 then return end
+	if typeof(look) ~= "Vector3" or not (look.Magnitude >= 0.1 and look.Magnitude < 1e6) then return end -- NaN тоже не проходит
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local head = char and char:FindFirstChild("Head")
