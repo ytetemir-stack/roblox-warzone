@@ -52,8 +52,12 @@ function Damage.apply(hum, amount, attacker)
 
 	local killed = hum.Health <= 0
 	if killed and attacker and attacker.Parent and Players:GetPlayerFromCharacter(char) ~= attacker then
-		attacker:SetAttribute("Kills", (attacker:GetAttribute("Kills") or 0) + 1)
-		if victim or char:GetAttribute("IsBot") then -- манекены из тира в ленту не попадают
+		local real = victim ~= nil or char:GetAttribute("IsBot") == true
+		-- манекены из тира считаются только в лобби: матч уже начался, а игрок ещё пару секунд стоит в тире
+		if real or not attacker:GetAttribute("InMatch") then
+			attacker:SetAttribute("Kills", (attacker:GetAttribute("Kills") or 0) + 1)
+		end
+		if real then -- и в ленту не попадают
 			local killer = attacker:IsA("Player") and attacker.Character or attacker
 			if killer then
 				local killerName, killerId = nameOf(killer)
