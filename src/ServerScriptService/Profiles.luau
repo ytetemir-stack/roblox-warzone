@@ -14,6 +14,8 @@ local START_CREDITS = 500
 local AUTOSAVE = 120        -- как часто сохраняем всех, сек: если сервер упадёт, пропадёт немного
 local LOAD_TRIES = 5
 local LOCK_TTL = AUTOSAVE + 30 -- метка старше: сервер упал и уже не вернётся
+local GIVE_UP = 300         -- сколько секунд пытаемся записать профиль ушедшего игрока
+local MAX_PAUSE = 5         -- самая длинная пауза между попытками записи
 local LOCK_WAIT = 15        -- сколько ждём, пока прежний сервер допишет. Потом забираем профиль, а его поздние записи не пройдут
 
 local store
@@ -21,7 +23,7 @@ pcall(function() store = DataStoreService:GetDataStore(STORE_NAME) end)
 
 local Profiles = {}
 local data = {}
-local sessions = {} -- [player] = { id, key, data }: профили, которые этот сервер может писать
+local sessions = {} -- [player] = { id, key, data, wanted, writing, leftAt }: профили, которые этот сервер может писать
 local loadedEvent = Instance.new("BindableEvent")
 Profiles.Loaded = loadedEvent.Event -- (игрок) профиль готов
 
@@ -90,6 +92,47 @@ local function write(session, release)
 	return ok, ours
 end
 
+-- пишет профиль, пока есть что писать: по одной записи за раз, после ошибки повтор с паузой.
+-- Просьбы, пришедшие во время записи, сливаются в одну
+local function pump(session)
+	if session.writing then return end
+	session.writing = true
+	local fails = 0
+	while session.wanted do
+		session.wanted = false
+		local release = session.leftAt ~= nil
+		local ok, ours = write(session, release)
+		if not ours or ok and release then
+			session.closed = true -- отпустили сами или профиль уже у другого сервера
+			break
+		elseif not ok then
+			session.wanted = true
+			fails += 1
+			if release and os.clock() - session.leftAt > GIVE_UP then
+				warn("[Profiles] профиль так и не записан: " .. session.key)
+				session.closed = true
+				break
+			end
+			task.wait(math.min(fails, MAX_PAUSE))
+		else
+			fails = 0
+		end
+	end
+	session.writing = false
+end
+
+local function request(session)
+	if session.closed then return end
+	session.wanted = true
+	task.spawn(pump, session)
+end
+
+-- последняя запись: после неё профиль может взять другой сервер
+local function finish(session)
+	session.leftAt = session.leftAt or os.clock()
+	request(session)
+end
+
 local function load(player)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
@@ -123,7 +166,7 @@ local function load(player)
 	end
 	if type(d.owned) ~= "table" then d.owned = {} end
 	if not player.Parent then -- вышел, пока грузилось: отдаём профиль следующему серверу
-		if session then write(session, true) end
+		if session then finish(session) end
 		return
 	end
 	data[player] = d
@@ -132,14 +175,9 @@ local function load(player)
 	loadedEvent:Fire(player)
 end
 
-function Profiles.save(player, release)
-	local session = sessions[player]
-	if not session then return end
-	if release then sessions[player] = nil end
-	local _, ours = write(session, release)
-	if not ours and sessions[player] == session then
-		sessions[player] = nil -- игрок уже на другом сервере, здесь его больше не пишем
-	end
+-- не ждёт конца записи
+function Profiles.save(player)
+	if sessions[player] then request(sessions[player]) end
 end
 
 function Profiles.get(player) return data[player] end
@@ -189,15 +227,18 @@ Players.PlayerAdded:Connect(load)
 for _, p in Players:GetPlayers() do task.spawn(load, p) end
 Players.PlayerRemoving:Connect(function(p)
 	data[p] = nil
-	Profiles.save(p, true)
+	local session = sessions[p]
+	sessions[p] = nil
+	if session then finish(session) end
 end)
 game:BindToClose(function()
 	-- все сразу: на закрытие сервера даётся 30 секунд
 	local left = 0
-	for _, p in Players:GetPlayers() do
+	for _, session in sessions do
 		left += 1
 		task.spawn(function()
-			Profiles.save(p, true)
+			finish(session)
+			while not session.closed do task.wait() end
 			left -= 1
 		end)
 	end
@@ -206,7 +247,7 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(AUTOSAVE)
-		for _, p in Players:GetPlayers() do task.spawn(Profiles.save, p) end
+		for _, p in Players:GetPlayers() do Profiles.save(p) end
 	end
 end)
 

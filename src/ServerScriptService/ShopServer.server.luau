@@ -86,7 +86,7 @@ shopRequest.OnServerInvoke = function(player, action, kind, id)
 		end
 		Profiles.setEquipped(player, kind, id)
 		-- только после настоящей покупки: лимит записей у сервера общий, один игрок мог бы его выбрать за всех
-		if not owned then task.spawn(Profiles.save, player) end
+		if not owned then Profiles.save(player) end
 		return true, owned and "Выбрано" or "Куплено!"
 	elseif action == "equip" then
 		if not owned then return false, "Сначала купи" end

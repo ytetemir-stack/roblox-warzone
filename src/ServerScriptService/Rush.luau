@@ -211,7 +211,7 @@ local function reward(player, place, total)
 		Profiles.addStat(player, "kills", kills)
 		Profiles.addStat(player, "matches", 1)
 		xp = Progress.matchDone(player, { kills = kills, botKills = botKills, won = won })
-		task.spawn(Profiles.save, player)
+		Profiles.save(player)
 	end
 	matchEvent:FireClient(player, "result", {
 		rush = true, won = won, placement = place, squads = total, kills = kills, credits = credits, xp = xp,
