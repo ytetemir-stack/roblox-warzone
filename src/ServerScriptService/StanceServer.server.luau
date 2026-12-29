@@ -2,6 +2,7 @@
 -- Работает и со старыми суставами (Motor6D), и с новыми (через RootRigAttachment)
 local RS = game:GetService("ReplicatedStorage")
 local event = RS:WaitForChild("StanceEvent")
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
 
 local VALID = { stand = true, crouch = true, slide = true, prone = true }
 
@@ -160,8 +161,7 @@ task.spawn(function()
 	end
 end)
 
-event.OnServerEvent:Connect(function(player, stance)
-	if type(stance) ~= "string" or not VALID[stance] then return end
+local function setStance(player, stance)
 	local char = player.Character
 	if not char then return end
 	local hum = char:FindFirstChildOfClass("Humanoid")
@@ -186,4 +186,24 @@ event.OnServerEvent:Connect(function(player, stance)
 	applyPose(char, pose)
 	bendLegs(char, stance == "crouch" and hum.HipHeight * 0.45 or 0)
 	char:SetAttribute("Stance", stance)
+end
+
+-- Клиент шлёт позу один раз при смене, поэтому лишние не теряем, а ставим последнюю из них чуть позже
+local mayChange = RateLimit.new(6, 8)
+local waiting = {} -- [player] = поза, которая ждёт своей очереди
+
+event.OnServerEvent:Connect(function(player, stance)
+	if type(stance) ~= "string" or not VALID[stance] then return end
+	if waiting[player] then
+		waiting[player] = stance
+	elseif mayChange(player) then
+		setStance(player, stance)
+	else
+		waiting[player] = stance
+		task.delay(0.3, function()
+			local last = waiting[player]
+			waiting[player] = nil
+			if player.Parent then setStance(player, last) end
+		end)
+	end
 end)
