@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local RateLimit = require(script.Parent:WaitForChild("RateLimit"))
+
 local HP = 200
 local LIFETIME = 30       -- сколько секунд стоит
 local PER_PLAYER = 2      -- третья стенка убирает самую старую
@@ -23,6 +25,7 @@ folder.Parent = workspace
 local Walls = {}
 local placed = {} -- игрок -> его стенки, старые впереди
 local lastPlace = {}
+local mayTry = RateLimit.new(3, 3) -- поиск места дорогой, а неудачная попытка стенку не тратит
 
 local function puff(position, amount)
 	local at = Instance.new("Attachment")
@@ -119,6 +122,7 @@ event.OnServerEvent:Connect(function(player, look)
 	if state ~= nil and state ~= "landed" then return end
 	local count = char:GetAttribute("Walls") or 0
 	if count <= 0 or lastPlace[player] and os.clock() - lastPlace[player] < COOLDOWN then return end
+	if not mayTry(player) then return end
 	local model = RS.LootModels:FindFirstChild("SnowWall")
 	local cf = model and findPlace(char, root, look)
 	if not cf then
