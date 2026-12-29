@@ -218,6 +218,12 @@ local function reward(player, place, total)
 	})
 end
 
+-- ошибка у одного игрока не должна останавливать бой для всех
+local function safeReward(player, ...)
+	local ok, err = pcall(reward, player, ...)
+	if not ok then warn("[Rush] награда не выдана: " .. tostring(err)) end
+end
+
 local function placeOf(player)
 	local list = standings()
 	for i, e in list do
@@ -229,7 +235,7 @@ end
 matchEvent.OnServerEvent:Connect(function(player, action)
 	if action ~= "leave" or not (active and fighters[player]) or ending then return end
 	local place, total = placeOf(player)
-	reward(player, math.max(place, 2), total) -- победа только у того, кто доиграл
+	safeReward(player, math.max(place, 2), total) -- победа только у того, кто доиграл
 	sendHome(player)
 end)
 
@@ -279,7 +285,7 @@ function Rush.step()
 	workspace:SetAttribute("MatchState", "ended")
 	local list = standings()
 	for i, e in list do
-		if e.player then reward(e.player, i, #list) end
+		if e.player then safeReward(e.player, i, #list) end
 	end
 	task.delay(END_DELAY, finish)
 end

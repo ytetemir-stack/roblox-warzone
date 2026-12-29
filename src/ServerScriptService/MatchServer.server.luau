@@ -122,6 +122,12 @@ local function reward(player, won, placement, place)
 	})
 end
 
+-- ошибка у одного игрока не должна останавливать матч для всех
+local function safeReward(player, ...)
+	local ok, err = pcall(reward, player, ...)
+	if not ok then warn("[Match] награда не выдана: " .. tostring(err)) end
+end
+
 local function sendHome(player)
 	player:SetAttribute("InMatch", false)
 	player:SetAttribute("DropPending", false)
@@ -156,7 +162,7 @@ local function eliminate(player)
 	local placement = nil
 	if not squads[info.squad] then placement = n + 1 end -- весь отряд выбыл
 	if not ending then
-		reward(player, false, placement, placement or n)
+		safeReward(player, false, placement, placement or n)
 	end
 	sendHome(player)
 end
@@ -169,7 +175,7 @@ local function endMatch(winSquad)
 	for p, info in matchPlayers do
 		if p.Parent and info.alive then
 			local won = winSquad ~= nil and info.squad == winSquad
-			reward(p, won, won and 1 or nil, won and 1 or math.max(left, 2))
+			safeReward(p, won, won and 1 or nil, won and 1 or math.max(left, 2))
 		end
 	end
 	task.wait(END_DELAY)
