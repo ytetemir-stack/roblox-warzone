@@ -261,10 +261,16 @@ Players.PlayerRemoving:Connect(function(p)
 	sessions[p] = nil
 	if session then finish(session) end
 end)
-game:BindToClose(function()
+game:BindToClose(function(reason)
 	-- ждём все записи, и тех, кто вышел только что: последний игрок ушёл, и сервер сразу закрывается
 	closing = true
-	for session in table.clone(open) do finish(session) end
+	-- Матч оборвал сервер, а не игрок: плату за вход в ранговый матч возвращаем. Кто вышел сам, платит.
+	-- При обновлении игроков может отключить чуть раньше, чем вызовется эта функция
+	local aborted = reason ~= nil and reason ~= Enum.CloseReason.ServerEmpty
+	for session in table.clone(open) do
+		if not session.leftAt or aborted and os.clock() - session.leftAt < 5 then session.data.rankFee = nil end
+		finish(session)
+	end
 	local started = os.clock()
 	while next(open) and os.clock() - started < CLOSE_TIME do task.wait(0.1) end
 end)
