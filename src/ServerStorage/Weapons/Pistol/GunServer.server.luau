@@ -55,6 +55,7 @@ end
 fire.OnServerEvent:Connect(function(player, origin, target)
 	local char = player.Character
 	if not char or tool.Parent ~= char then return end
+	if char:FindFirstChildOfClass("Tool") ~= tool then return end -- клиент может взять в руки сразу два ствола, стреляет один
 	if char:GetAttribute("DeployState") == "plane" then return end
 	if not Zones.canShoot(player) then return end -- в лобби только в тире
 	local hum = char:FindFirstChildOfClass("Humanoid")
