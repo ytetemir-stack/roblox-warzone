@@ -28,7 +28,10 @@ local function muzzlePos()
 	return m and m.WorldPosition or handle.Position
 end
 
+local SLACK = 0.25 -- из-за плохой связи выстрелы приходят пачкой: настолько секунд вперёд темпа пускаем
+
 local lastShot = {}
+local nextShot = {} -- когда по темпу стрельбы положен следующий выстрел
 local fired = {} -- сколько пуль ушло с последней перезарядки
 local rng = Random.new()
 
@@ -67,7 +70,8 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	if workspace:Raycast(head.Position, origin - head.Position, wall) then origin = head.Position end -- камера за стеной
 
 	local now = os.clock()
-	if lastShot[player] and now - lastShot[player] < (60 / cfg("RPM", 600)) * 0.8 then return end
+	local due = math.max(nextShot[player] or 0, now)
+	if due - now > SLACK then return end
 	-- патроны считает клиент; здесь проверяем только, что без перезарядки не ушло больше магазина.
 	-- Пауза почти в длину перезарядки значит, что она могла быть
 	if not lastShot[player] or now - lastShot[player] >= cfg("ReloadTime", 2) * 0.85 then fired[player] = 0 end
@@ -78,6 +82,7 @@ fire.OnServerEvent:Connect(function(player, origin, target)
 	end
 	fired[player] += 1
 	lastShot[player] = now
+	nextShot[player] = due + 60 / cfg("RPM", 600)
 
 	local offset = target - origin
 	if offset.Magnitude < 0.01 then return end
@@ -130,5 +135,6 @@ end)
 
 Players.PlayerRemoving:Connect(function(p)
 	lastShot[p] = nil
+	nextShot[p] = nil
 	fired[p] = nil
 end)
