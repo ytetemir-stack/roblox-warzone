@@ -1,21 +1,27 @@
 -- Profiles: данные игрока (кредиты, победы, убийства, купленные вещи) с сохранением в DataStore.
 -- В Studio сохранение работает, только если включено Game Settings → Security → Enable Studio Access to API Services,
 -- иначе данные живут до конца теста.
+-- Профиль в каждый момент принадлежит одному серверу: в хранилище рядом с данными лежит lock = { id, at }.
+-- Сервер ставит метку при загрузке, снимает последней записью и пишет, только пока метка его. Поэтому при переходе
+-- на другой сервер старые данные не ложатся поверх новых.
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
 local STORE_NAME = "WZ_Profiles_v1"
 local START_CREDITS = 500
 local AUTOSAVE = 120        -- как часто сохраняем всех, сек: если сервер упадёт, пропадёт немного
-local LOAD_TRIES = 3
+local LOAD_TRIES = 5
+local LOCK_TTL = AUTOSAVE + 30 -- метка старше: сервер упал и уже не вернётся
+local LOCK_WAIT = 15        -- сколько ждём, пока прежний сервер допишет. Потом забираем профиль, а его поздние записи не пройдут
 
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE_NAME) end)
 
 local Profiles = {}
 local data = {}
-local loaded = {}
+local sessions = {} -- [player] = { id, key, data }: профили, которые этот сервер может писать
 local loadedEvent = Instance.new("BindableEvent")
 Profiles.Loaded = loadedEvent.Event -- (игрок) профиль готов
 
@@ -43,6 +49,47 @@ function Profiles.publish(player)
 	end
 end
 
+-- забирает профиль себе. Возвращает "ok" и данные, "busy" (держит другой сервер), "broken" (в хранилище не таблица) или "error"
+local function claim(id, name, force)
+	local state, saved
+	local ok, err = pcall(function()
+		store:UpdateAsync(name, function(old) -- при споре двух серверов Roblox вызывает функцию ещё раз
+			saved = nil
+			if old ~= nil and type(old) ~= "table" then
+				state = "broken"
+				return nil
+			end
+			local lock = old and old.lock
+			if type(lock) == "table" and lock.id ~= id and not force and os.time() - (tonumber(lock.at) or 0) < LOCK_TTL then
+				state = "busy"
+				return nil
+			end
+			state, saved = "ok", old or {}
+			local new = table.clone(saved)
+			new.lock = { id = id, at = os.time() }
+			return new
+		end)
+	end)
+	if not ok then return "error", err end
+	return state, saved
+end
+
+-- одна запись. release: последняя, метка снимается. Возвращает, удалось ли и наш ли ещё профиль
+local function write(session, release)
+	local ours = true
+	local ok, err = pcall(function()
+		store:UpdateAsync(session.key, function(old)
+			ours = type(old) == "table" and type(old.lock) == "table" and old.lock.id == session.id
+			if not ours then return nil end
+			local new = table.clone(session.data)
+			new.lock = not release and { id = session.id, at = os.time() } or nil
+			return new
+		end)
+	end)
+	if not ok then warn("[Profiles] запись не удалась: " .. tostring(err)) end
+	return ok, ours
+end
+
 local function load(player)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
@@ -51,32 +98,48 @@ local function load(player)
 	ls.Parent = player
 
 	local d = defaults()
+	local session = nil
 	if store then
-		-- не прочиталось с трёх раз: играет с чистым профилем, но поверх старого он не запишется
-		local ok, saved
-		for try = 1, LOAD_TRIES do
-			ok, saved = pcall(function() return store:GetAsync(key(player)) end)
-			if ok or RunService:IsStudio() then break end
-			task.wait(try)
-		end
-		if ok and type(saved) == "table" then
-			for k, v in saved do d[k] = v end
-			loaded[player] = true
-		elseif ok then
-			loaded[player] = true -- новый игрок
+		-- не прочиталось: играет с чистым профилем, но поверх старого он не запишется
+		local id, started, tries = HttpService:GenerateGUID(false), os.clock(), 0
+		while player.Parent do
+			local state, saved = claim(id, key(player), os.clock() - started >= LOCK_WAIT)
+			if state == "ok" then
+				for k, v in saved do d[k] = v end
+				d.lock = nil
+				session = { id = id, key = key(player), data = d }
+				break
+			elseif state == "busy" then
+				task.wait(1.5)
+			else
+				tries += 1
+				if state == "broken" or tries >= LOAD_TRIES or RunService:IsStudio() then
+					warn("[Profiles] профиль не прочитан, прогресс не сохранится: " .. tostring(saved or state))
+					break
+				end
+				task.wait(tries)
+			end
 		end
 	end
 	if type(d.owned) ~= "table" then d.owned = {} end
-	if not player.Parent then return end -- вышел, пока грузилось
+	if not player.Parent then -- вышел, пока грузилось: отдаём профиль следующему серверу
+		if session then write(session, true) end
+		return
+	end
 	data[player] = d
+	sessions[player] = session
 	Profiles.publish(player)
 	loadedEvent:Fire(player)
 end
 
-function Profiles.save(player)
-	local d = data[player]
-	if not (store and d and loaded[player]) then return end
-	pcall(function() store:SetAsync(key(player), d) end)
+function Profiles.save(player, release)
+	local session = sessions[player]
+	if not session then return end
+	if release then sessions[player] = nil end
+	local _, ours = write(session, release)
+	if not ours and sessions[player] == session then
+		sessions[player] = nil -- игрок уже на другом сервере, здесь его больше не пишем
+	end
 end
 
 function Profiles.get(player) return data[player] end
@@ -125,9 +188,8 @@ end
 Players.PlayerAdded:Connect(load)
 for _, p in Players:GetPlayers() do task.spawn(load, p) end
 Players.PlayerRemoving:Connect(function(p)
-	Profiles.save(p)
 	data[p] = nil
-	loaded[p] = nil
+	Profiles.save(p, true)
 end)
 game:BindToClose(function()
 	-- все сразу: на закрытие сервера даётся 30 секунд
@@ -135,7 +197,7 @@ game:BindToClose(function()
 	for _, p in Players:GetPlayers() do
 		left += 1
 		task.spawn(function()
-			Profiles.save(p)
+			Profiles.save(p, true)
 			left -= 1
 		end)
 	end
