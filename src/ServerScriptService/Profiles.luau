@@ -14,6 +14,7 @@ local START_CREDITS = 500
 local AUTOSAVE = 120        -- как часто сохраняем всех, сек: если сервер упадёт, пропадёт немного
 local LOAD_TRIES = 5
 local LOCK_TTL = AUTOSAVE + 30 -- метка старше: сервер упал и уже не вернётся
+local CLOSE_TIME = 28       -- на закрытие сервера Roblox даёт 30 секунд
 local GIVE_UP = 300         -- сколько секунд пытаемся записать профиль ушедшего игрока
 local MAX_PAUSE = 5         -- самая длинная пауза между попытками записи
 local LOCK_WAIT = 15        -- сколько ждём, пока прежний сервер допишет. Потом забираем профиль, а его поздние записи не пройдут
@@ -24,6 +25,8 @@ pcall(function() store = DataStoreService:GetDataStore(STORE_NAME) end)
 local Profiles = {}
 local data = {}
 local sessions = {} -- [player] = { id, key, data, wanted, writing, leftAt }: профили, которые этот сервер может писать
+local open = {}     -- [session] = true: ещё не отпущены, в том числе у тех, кто уже вышел
+local closing = false
 local loadedEvent = Instance.new("BindableEvent")
 Profiles.Loaded = loadedEvent.Event -- (игрок) профиль готов
 
@@ -119,6 +122,7 @@ local function pump(session)
 		end
 	end
 	session.writing = false
+	if session.closed then open[session] = nil end
 end
 
 local function request(session)
@@ -151,6 +155,7 @@ local function load(player)
 				for k, v in saved do d[k] = v end
 				d.lock = nil
 				session = { id = id, key = key(player), data = d }
+				open[session] = true
 				break
 			elseif state == "busy" then
 				task.wait(1.5)
@@ -165,7 +170,7 @@ local function load(player)
 		end
 	end
 	if type(d.owned) ~= "table" then d.owned = {} end
-	if not player.Parent then -- вышел, пока грузилось: отдаём профиль следующему серверу
+	if not player.Parent or closing then -- вышел, пока грузилось: отдаём профиль следующему серверу
 		if session then finish(session) end
 		return
 	end
@@ -232,17 +237,11 @@ Players.PlayerRemoving:Connect(function(p)
 	if session then finish(session) end
 end)
 game:BindToClose(function()
-	-- все сразу: на закрытие сервера даётся 30 секунд
-	local left = 0
-	for _, session in sessions do
-		left += 1
-		task.spawn(function()
-			finish(session)
-			while not session.closed do task.wait() end
-			left -= 1
-		end)
-	end
-	while left > 0 do task.wait() end
+	-- ждём все записи, и тех, кто вышел только что: последний игрок ушёл, и сервер сразу закрывается
+	closing = true
+	for session in table.clone(open) do finish(session) end
+	local started = os.clock()
+	while next(open) and os.clock() - started < CLOSE_TIME do task.wait(0.1) end
 end)
 task.spawn(function()
 	while true do
